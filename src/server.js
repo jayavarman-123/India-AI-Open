@@ -19,6 +19,7 @@ const config = {
     facebook: { clientId: env.FACEBOOK_CLIENT_ID, clientSecret: env.FACEBOOK_CLIENT_SECRET, graphVersion: env.FACEBOOK_GRAPH_VERSION },
   },
   relay,
+  worldRankingsPath: env.CRICKET_RANKINGS_PATH,
   databasePath: env.DATABASE_PATH || './data/krikbuzz.sqlite',
   admin: credentials('ADMIN'), fan: credentials('FAN'), publicOrigin: env.PUBLIC_ORIGIN,
   trustProxy: env.TRUST_PROXY_HOPS ? Number(env.TRUST_PROXY_HOPS) : false,

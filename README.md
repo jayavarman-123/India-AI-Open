@@ -51,6 +51,7 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | Email OTP | Local mailbox preview or SMTP delivery. With verification enabled, protected actions require a verified email. |
 | Google and Facebook sign-in | Enable with your own provider credentials. Facebook registrations also require email OTP. |
 | Cricket hub | Illustrative fixtures, recent demo results and scorecards, series standings, batting leaders and original reports. |
+| National teams and world rankings | Published India and Australia squad lists, confirmed XIs, benches, coaches, 20 dated ICC ranking tables and international records. |
 | Next-over predictions, over settlement, and live leaderboard | Implemented |
 | Live chat and a rolling limit of five submissions per 10 seconds | Implemented |
 | AI-assisted chat moderation, grounded Ask, delivery commentary, and three-highlight innings summaries | Enable with `AI_API_KEY` and `AI_MODEL`. Local rules and templates cover supported cases without a provider. |
@@ -79,6 +80,14 @@ Without a configured email transport, the original signup/login demo API still w
 ## Cricket hub
 
 Open `/cricket` for the illustrative fixture calendar, completed demo scorecards, standings and batting stats over up to 30 recent completed games, and reports written from recorded results. The dates and scores on this page are simulated.
+
+## National squads and world rankings
+
+Select **India** or **Australia** on the live scoreboard for the team profile. The format selector shows the referenced national squad. A dated match scorecard supplies the confirmed XI, and the remaining announced squad members appear outside the XI. Where the source identifies injuries, the team profile marks them. A squad announcement without a match XI displays the roster and leaves the bench unassigned. The simulator's lineup is available on the same profile.
+
+Open `/rankings` for teams, batting, bowling and all-rounders. The bundled snapshot contains the top five from 20 published ICC tables, covering men's Test, ODI and T20I rankings and women's ODI and T20I rankings. Every table links to the full source and displays the capture date. Records include source links and dated milestones. Ask can answer supported questions such as “Who is the number one Test bowler?” from the same snapshot. [ICC ranking tables](https://www.icc-cricket.com/rankings).
+
+The reference API uses a validated, versioned snapshot and serves it independently of the live ball writer. To load a newer edition from a data source you are authorized to use, save a complete JSON document using [the bundled schema](src/reference/rankings.json), set `CRICKET_RANKINGS_PATH` and restart. A malformed or older override leaves the bundled snapshot available. No upstream request is required to load the page.
 
 ## Wicket alerts and voice input
 

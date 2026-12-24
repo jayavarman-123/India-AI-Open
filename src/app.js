@@ -9,6 +9,7 @@ import { createHub, replayPageSize, sequence } from './hub.js';
 import { createPushService } from './push.js';
 import { createEmailVerification } from './email-verification.js';
 import { createSocial } from './social-auth.js';
+import { createCricketReference } from './cricket-reference.js';
 import { createCricketHub } from './cricket-hub.js';
 import { openStore } from './store.js';
 
@@ -24,8 +25,9 @@ const inputText = (value, max) => {
 
 export async function createMatchServer({
   databasePath = ':memory:', intervalMs = 2600, autoSimulate = true, random = Math.random,
-  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig,
+  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath,
 } = {}) {
+  const reference = createCricketReference(worldRankingsPath);
   const store = openStore(databasePath);
   const { db, sql, transaction, readBall } = store;
   const auth = createAuth(store);
@@ -264,6 +266,14 @@ export async function createMatchServer({
     res.status(204).end();
   });
 
+  const cacheReference = res => res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=900');
+  app.get('/api/cricket/rankings', (_req, res) => cacheReference(res).json(reference.overview));
+  app.get('/api/cricket/teams/:code', (req, res) => {
+    const team = reference.team(req.params.code);
+    if (!team) return fail(res, 404, 'Team profile not found.');
+    cacheReference(res).json(team);
+  });
+
   app.get('/api/cricket', (_req, res) => res.json(cricket.overview()));
   app.get('/api/matches', (_req, res) => {
     const summary = sql('SELECT * FROM innings_summaries WHERE match_id = ? ORDER BY innings DESC LIMIT 1').get(matchId);
@@ -383,6 +393,8 @@ export async function createMatchServer({
     if (limit(req, res, askLimit)) return;
     const question = inputText(req.body?.question, 300);
     if (!question) return fail(res, 400, 'Enter a question of 1–300 characters.');
+    const worldAnswer = reference.answer(question);
+    if (worldAnswer) return res.json({ answer: worldAnswer });
     const intent = localIntent(question);
     const classified = intent === 'unsupported' ? await ai.intent(question) ?? 'unsupported' : intent;
     const ball = latest;
@@ -397,6 +409,12 @@ export async function createMatchServer({
 
   app.use('/api', (_req, res) => fail(res, 404, 'Endpoint not found.'));
   app.get('/login', (_req, res) => res.sendFile('login.html', { root: publicDir }));
+  app.get('/rankings', (_req, res) => res.sendFile('rankings.html', { root: publicDir }));
+  app.get('/teams/:code', (req, res) => {
+    const team = reference.team(req.params.code);
+    if (!team) return res.status(404).send('Team profile not found.');
+    res.sendFile('team.html', { root: publicDir });
+  });
   app.get('/cricket', (_req, res) => res.sendFile('cricket.html', { root: publicDir }));
   app.use(express.static(publicDir, { maxAge: 0 }));
   app.use((_req, res) => res.status(404).send('Page not found.'));

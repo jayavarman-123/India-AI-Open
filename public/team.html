@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b101c">
+  <meta name="description" content="Published international cricket squad selections, playing XIs and benches.">
+  <title>Team profile · Krikbuzz Live</title>
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/world.css">
+  <script type="module" src="/team.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame header-inner">
+      <a class="brand" href="/" aria-label="Krikbuzz Live home"><span class="brand-icon" aria-hidden="true"></span><span>Krikbuzz<span class="brand-live">Live</span></span></a>
+      <a class="button button-quiet" href="/rankings">World rankings</a>
+    </div>
+  </header>
+  <main class="frame world-page">
+    <div class="reference-hero team-hero">
+      <div>
+        <p class="reference-kicker">MEN’S NATIONAL TEAM</p>
+        <h1><span id="profile-flag" class="profile-flag" aria-hidden="true"></span><span id="profile-name">Team profile</span></h1>
+        <p>Published squads, coaches and rankings.</p>
+      </div>
+      <a class="button button-quiet" href="/">Back to live match</a>
+    </div>
+    <p class="reference-status" id="team-status" role="status">Loading team profile…</p>
+    <button class="button button-quiet" id="team-retry" type="button" hidden>Retry</button>
+    <div id="team-content" hidden>
+      <section class="reference-section">
+        <div class="panel-heading"><div><h2>Team rankings</h2><p id="team-rank-date" class="reference-meta"></p></div></div>
+        <div class="leader-strip" id="team-ranks"></div>
+      </section>
+      <section class="reference-section reference-panel squad-panel" aria-labelledby="squad-title">
+        <div class="panel-heading squad-heading">
+          <div><h2 id="squad-title">Squad</h2><p class="reference-meta" id="squad-event"></p></div>
+          <label class="squad-filter">Format<select id="squad-format"></select></label>
+        </div>
+        <dl class="squad-facts" id="squad-facts"></dl>
+        <p class="reference-meta" id="squad-note" hidden></p>
+        <div class="squad-columns" id="squad-columns"></div>
+        <div class="reference-sources" id="squad-sources"></div>
+      </section>
+      <section class="reference-section reference-panel squad-panel" aria-labelledby="demo-squad-title">
+        <details class="demo-squad-details">
+          <summary><strong id="demo-squad-title">Krikbuzz simulator lineup</strong></summary>
+          <p class="reference-meta">Players used by the simulated India–Australia match.</p>
+          <ul id="demo-squad-list" class="demo-squad-list"></ul>
+        </details>
+      </section>
+    </div>
+  </main>
+  <footer class="frame page-footer"><span>Krikbuzz Live</span><span>International cricket reference data</span></footer>
+</body>
+</html>

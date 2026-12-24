@@ -1,0 +1,767 @@
+{
+  "capturedAt": "2026-12-24",
+  "publisher": "International Cricket Council",
+  "overview": "https://www.icc-cricket.com/rankings",
+  "groups": [
+    {
+      "division": "mens",
+      "format": "test",
+      "category": "team",
+      "source": "https://www.icc-cricket.com/rankings/team-rankings/mens/test",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "South Africa",
+          "team": "South Africa",
+          "rating": 125
+        },
+        {
+          "rank": 2,
+          "name": "Australia",
+          "team": "Australia",
+          "rating": 122
+        },
+        {
+          "rank": 3,
+          "name": "New Zealand",
+          "team": "New Zealand",
+          "rating": 106
+        },
+        {
+          "rank": 4,
+          "name": "India",
+          "team": "India",
+          "rating": 105
+        },
+        {
+          "rank": 5,
+          "name": "England",
+          "team": "England",
+          "rating": 102
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "odi",
+      "category": "team",
+      "source": "https://www.icc-cricket.com/rankings/team-rankings/mens/odi",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "India",
+          "team": "India",
+          "rating": 116
+        },
+        {
+          "rank": 2,
+          "name": "New Zealand",
+          "team": "New Zealand",
+          "rating": 107
+        },
+        {
+          "rank": 3,
+          "name": "South Africa",
+          "team": "South Africa",
+          "rating": 106
+        },
+        {
+          "rank": 4,
+          "name": "Pakistan",
+          "team": "Pakistan",
+          "rating": 104
+        },
+        {
+          "rank": 5,
+          "name": "Australia",
+          "team": "Australia",
+          "rating": 100
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "t20i",
+      "category": "team",
+      "source": "https://www.icc-cricket.com/rankings/team-rankings/mens/t20i",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "England",
+          "team": "England",
+          "rating": 269
+        },
+        {
+          "rank": 2,
+          "name": "India",
+          "team": "India",
+          "rating": 267
+        },
+        {
+          "rank": 3,
+          "name": "Australia",
+          "team": "Australia",
+          "rating": 260
+        },
+        {
+          "rank": 4,
+          "name": "New Zealand",
+          "team": "New Zealand",
+          "rating": 248
+        },
+        {
+          "rank": 5,
+          "name": "South Africa",
+          "team": "South Africa",
+          "rating": 244
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "test",
+      "category": "batting",
+      "source": "https://www.icc-cricket.com/rankings/batting/mens/test",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Joe Root",
+          "team": "England",
+          "rating": 875
+        },
+        {
+          "rank": 2,
+          "name": "Harry Brook",
+          "team": "England",
+          "rating": 816
+        },
+        {
+          "rank": 3,
+          "name": "Travis Head",
+          "team": "Australia",
+          "rating": 803
+        },
+        {
+          "rank": 4,
+          "name": "Temba Bavuma",
+          "team": "South Africa",
+          "rating": 802
+        },
+        {
+          "rank": 5,
+          "name": "Steve Smith",
+          "team": "Australia",
+          "rating": 774
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "odi",
+      "category": "batting",
+      "source": "https://www.icc-cricket.com/rankings/batting/mens/odi",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Shubman Gill",
+          "team": "India",
+          "rating": 818
+        },
+        {
+          "rank": 2,
+          "name": "Virat Kohli",
+          "team": "India",
+          "rating": 781
+        },
+        {
+          "rank": 3,
+          "name": "Daryl Mitchell",
+          "team": "New Zealand",
+          "rating": 778
+        },
+        {
+          "rank": 4,
+          "name": "Rohit Sharma",
+          "team": "India",
+          "rating": 770
+        },
+        {
+          "rank": 5,
+          "name": "Ben Duckett",
+          "team": "England",
+          "rating": 754
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "t20i",
+      "category": "batting",
+      "source": "https://www.icc-cricket.com/rankings/batting/mens/t20i",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Abhishek Sharma",
+          "team": "India",
+          "rating": 893
+        },
+        {
+          "rank": 2,
+          "name": "Sahibzada Farhan",
+          "team": "Pakistan",
+          "rating": 883
+        },
+        {
+          "rank": 3,
+          "name": "Ishan Kishan",
+          "team": "India",
+          "rating": 869
+        },
+        {
+          "rank": 4,
+          "name": "Dewald Brevis",
+          "team": "South Africa",
+          "rating": 826
+        },
+        {
+          "rank": 5,
+          "name": "Mitchell Marsh",
+          "team": "Australia",
+          "rating": 804
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "test",
+      "category": "bowling",
+      "source": "https://www.icc-cricket.com/rankings/bowling/mens/test",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Ollie Robinson",
+          "team": "England",
+          "rating": 877
+        },
+        {
+          "rank": 2,
+          "name": "Mitchell Starc",
+          "team": "Australia",
+          "rating": 869
+        },
+        {
+          "rank": 3,
+          "name": "Jasprit Bumrah",
+          "team": "India",
+          "rating": 845
+        },
+        {
+          "rank": 4,
+          "name": "Scott Boland",
+          "team": "Australia",
+          "rating": 842
+        },
+        {
+          "rank": 5,
+          "name": "Marco Jansen",
+          "team": "South Africa",
+          "rating": 837
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "odi",
+      "category": "bowling",
+      "source": "https://www.icc-cricket.com/rankings/bowling/mens/odi",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Rashid Khan",
+          "team": "Afghanistan",
+          "rating": 760
+        },
+        {
+          "rank": 2,
+          "name": "Keshav Maharaj",
+          "team": "South Africa",
+          "rating": 651
+        },
+        {
+          "rank": 3,
+          "name": "Abrar Ahmed",
+          "team": "Pakistan",
+          "rating": 642
+        },
+        {
+          "rank": 4,
+          "name": "Shaheen Afridi",
+          "team": "Pakistan",
+          "rating": 621
+        },
+        {
+          "rank": 5,
+          "name": "Mitchell Santner",
+          "team": "New Zealand",
+          "rating": 610
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "t20i",
+      "category": "bowling",
+      "source": "https://www.icc-cricket.com/rankings/bowling/mens/t20i",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Rashid Khan",
+          "team": "Afghanistan",
+          "rating": 731
+        },
+        {
+          "rank": 2,
+          "name": "Adil Rashid",
+          "team": "England",
+          "rating": 721
+        },
+        {
+          "rank": 3,
+          "name": "Abrar Ahmed",
+          "team": "Pakistan",
+          "rating": 695
+        },
+        {
+          "rank": 4,
+          "name": "Adam Zampa",
+          "team": "Australia",
+          "rating": 687
+        },
+        {
+          "rank": 5,
+          "name": "Nasum Ahmed",
+          "team": "Bangladesh",
+          "rating": 683
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "test",
+      "category": "allrounder",
+      "source": "https://www.icc-cricket.com/rankings/allrounder/mens/test",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Marco Jansen",
+          "team": "South Africa",
+          "rating": 421
+        },
+        {
+          "rank": 2,
+          "name": "Ravindra Jadeja",
+          "team": "India",
+          "rating": 406
+        },
+        {
+          "rank": 3,
+          "name": "Wiaan Mulder",
+          "team": "South Africa",
+          "rating": 351
+        },
+        {
+          "rank": 4,
+          "name": "Mehidy Hasan Miraz",
+          "team": "Bangladesh",
+          "rating": 271
+        },
+        {
+          "rank": 5,
+          "name": "Ollie Robinson",
+          "team": "England",
+          "rating": 248
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "odi",
+      "category": "allrounder",
+      "source": "https://www.icc-cricket.com/rankings/allrounder/mens/odi",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Azmatullah Omarzai",
+          "team": "Afghanistan",
+          "rating": 359
+        },
+        {
+          "rank": 2,
+          "name": "Sikandar Raza",
+          "team": "Zimbabwe",
+          "rating": 288
+        },
+        {
+          "rank": 3,
+          "name": "Mohammad Nabi",
+          "team": "Afghanistan",
+          "rating": 251
+        },
+        {
+          "rank": 4,
+          "name": "Rashid Khan",
+          "team": "Afghanistan",
+          "rating": 245
+        },
+        {
+          "rank": 5,
+          "name": "Mehidy Hasan Miraz",
+          "team": "Bangladesh",
+          "rating": 244
+        }
+      ]
+    },
+    {
+      "division": "mens",
+      "format": "t20i",
+      "category": "allrounder",
+      "source": "https://www.icc-cricket.com/rankings/allrounder/mens/t20i",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Sikandar Raza",
+          "team": "Zimbabwe",
+          "rating": 331
+        },
+        {
+          "rank": 2,
+          "name": "Saim Ayub",
+          "team": "Pakistan",
+          "rating": 290
+        },
+        {
+          "rank": 3,
+          "name": "Azmatullah Omarzai",
+          "team": "Afghanistan",
+          "rating": 279
+        },
+        {
+          "rank": 4,
+          "name": "Roston Chase",
+          "team": "West Indies",
+          "rating": 258
+        },
+        {
+          "rank": 5,
+          "name": "Dipendra Singh Airee",
+          "team": "Nepal",
+          "rating": 255
+        }
+      ]
+    },
+    {
+      "division": "womens",
+      "format": "odi",
+      "category": "team",
+      "source": "https://www.icc-cricket.com/rankings/team-rankings/womens/odi",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Australia",
+          "team": "Australia",
+          "rating": 165
+        },
+        {
+          "rank": 2,
+          "name": "India",
+          "team": "India",
+          "rating": 127
+        },
+        {
+          "rank": 3,
+          "name": "England",
+          "team": "England",
+          "rating": 126
+        },
+        {
+          "rank": 4,
+          "name": "New Zealand",
+          "team": "New Zealand",
+          "rating": 99
+        },
+        {
+          "rank": 5,
+          "name": "South Africa",
+          "team": "South Africa",
+          "rating": 98
+        }
+      ]
+    },
+    {
+      "division": "womens",
+      "format": "t20i",
+      "category": "team",
+      "source": "https://www.icc-cricket.com/rankings/team-rankings/womens/t20i",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Australia",
+          "team": "Australia",
+          "rating": 292
+        },
+        {
+          "rank": 2,
+          "name": "England",
+          "team": "England",
+          "rating": 276
+        },
+        {
+          "rank": 3,
+          "name": "India",
+          "team": "India",
+          "rating": 265
+        },
+        {
+          "rank": 4,
+          "name": "New Zealand",
+          "team": "New Zealand",
+          "rating": 249
+        },
+        {
+          "rank": 5,
+          "name": "South Africa",
+          "team": "South Africa",
+          "rating": 246
+        }
+      ]
+    },
+    {
+      "division": "womens",
+      "format": "odi",
+      "category": "batting",
+      "source": "https://www.icc-cricket.com/rankings/batting/womens/odi",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Smriti Mandhana",
+          "team": "India",
+          "rating": 761
+        },
+        {
+          "rank": 2,
+          "name": "Laura Wolvaardt",
+          "team": "South Africa",
+          "rating": 747
+        },
+        {
+          "rank": 3,
+          "name": "Phoebe Litchfield",
+          "team": "Australia",
+          "rating": 742
+        },
+        {
+          "rank": 4,
+          "name": "Hayley Matthews",
+          "team": "West Indies",
+          "rating": 710
+        },
+        {
+          "rank": 5,
+          "name": "Maddy Green",
+          "team": "New Zealand",
+          "rating": 709
+        }
+      ]
+    },
+    {
+      "division": "womens",
+      "format": "t20i",
+      "category": "batting",
+      "source": "https://www.icc-cricket.com/rankings/batting/womens/t20i",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Beth Mooney",
+          "team": "Australia",
+          "rating": 787
+        },
+        {
+          "rank": 2,
+          "name": "Laura Wolvaardt",
+          "team": "South Africa",
+          "rating": 766
+        },
+        {
+          "rank": 3,
+          "name": "Shafali Verma",
+          "team": "India",
+          "rating": 759
+        },
+        {
+          "rank": 4,
+          "name": "Smriti Mandhana",
+          "team": "India",
+          "rating": 753
+        },
+        {
+          "rank": 5,
+          "name": "Georgia Voll",
+          "team": "Australia",
+          "rating": 746
+        }
+      ]
+    },
+    {
+      "division": "womens",
+      "format": "odi",
+      "category": "bowling",
+      "source": "https://www.icc-cricket.com/rankings/bowling/womens/odi",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Alana King",
+          "team": "Australia",
+          "rating": 716
+        },
+        {
+          "rank": 2,
+          "name": "Sophie Ecclestone",
+          "team": "England",
+          "rating": 696
+        },
+        {
+          "rank": 3,
+          "name": "Ashleigh Gardner",
+          "team": "Australia",
+          "rating": 686
+        },
+        {
+          "rank": 4,
+          "name": "Marizanne Kapp",
+          "team": "South Africa",
+          "rating": 656
+        },
+        {
+          "rank": 5,
+          "name": "Annabel Sutherland",
+          "team": "Australia",
+          "rating": 647
+        }
+      ]
+    },
+    {
+      "division": "womens",
+      "format": "t20i",
+      "category": "bowling",
+      "source": "https://www.icc-cricket.com/rankings/bowling/womens/t20i",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Sree Charani",
+          "team": "India",
+          "rating": 803
+        },
+        {
+          "rank": 2,
+          "name": "Deepti Sharma",
+          "team": "India",
+          "rating": 748
+        },
+        {
+          "rank": 3,
+          "name": "Sophie Ecclestone",
+          "team": "England",
+          "rating": 723
+        },
+        {
+          "rank": 4,
+          "name": "Charlie Dean",
+          "team": "England",
+          "rating": 722
+        },
+        {
+          "rank": 5,
+          "name": "Bree Illing",
+          "team": "New Zealand",
+          "rating": 714
+        }
+      ]
+    },
+    {
+      "division": "womens",
+      "format": "odi",
+      "category": "allrounder",
+      "source": "https://www.icc-cricket.com/rankings/allrounder/womens/odi",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Hayley Matthews",
+          "team": "West Indies",
+          "rating": 458
+        },
+        {
+          "rank": 2,
+          "name": "Ashleigh Gardner",
+          "team": "Australia",
+          "rating": 456
+        },
+        {
+          "rank": 3,
+          "name": "Annabel Sutherland",
+          "team": "Australia",
+          "rating": 403
+        },
+        {
+          "rank": 4,
+          "name": "Amelia Kerr",
+          "team": "New Zealand",
+          "rating": 377
+        },
+        {
+          "rank": 5,
+          "name": "Marizanne Kapp",
+          "team": "South Africa",
+          "rating": 360
+        }
+      ]
+    },
+    {
+      "division": "womens",
+      "format": "t20i",
+      "category": "allrounder",
+      "source": "https://www.icc-cricket.com/rankings/allrounder/womens/t20i",
+      "rows": [
+        {
+          "rank": 1,
+          "name": "Amelia Kerr",
+          "team": "New Zealand",
+          "rating": 461
+        },
+        {
+          "rank": 2,
+          "name": "Hayley Matthews",
+          "team": "West Indies",
+          "rating": 453
+        },
+        {
+          "rank": 3,
+          "name": "Kathryn Bryce",
+          "team": "Scotland",
+          "rating": 390
+        },
+        {
+          "rank": 4,
+          "name": "Deepti Sharma",
+          "team": "India",
+          "rating": 382
+        },
+        {
+          "rank": 5,
+          "name": "Ashleigh Gardner",
+          "team": "Australia",
+          "rating": 364
+        }
+      ]
+    }
+  ]
+}

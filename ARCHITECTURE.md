@@ -62,6 +62,12 @@ Google uses an OpenID Connect authorization-code flow with state, PKCE, nonce an
 
 At the end of a chase, the writer stores a scorecard projection with the final delivery in the same transaction. The Cricket hub reads the most recent 30 projections for standings, batting stats and report summaries. It serves a separate illustrative fixture calendar. These read paths leave the delivery sequence and replay contract unchanged.
 
+## International reference data
+
+Team profiles combine dated selection and match sources. The XI determines the bench only when the source confirms a lineup. Known unavailable players are identified separately. Published team data and the demo simulator's roster have separate models.
+
+Rankings load once at startup from a complete JSON snapshot. The loader validates every division, format, category, row and source link before using an optional replacement edition. The API caches this read-only data separately from the sequenced match events. Ranking questions select the No. 1 row from this same snapshot. Provider delays or outages do not impede the demo feed. For continuous updates, a production importer can validate and publish replacement editions from a licensed feed, with freshness monitoring and an immutable revision history.
+
 ## WebSocket ordering and recovery
 
 1. The browser reads the current snapshot and opens `/ws?matchId=demo&since=<seq>`. The sequence is the last ball already applied. A consumer requesting the full history can use zero.

@@ -84,6 +84,9 @@ h1 span { color: #8793ae; font-weight: 600; }
 .hero-game, .hero-meta-label { color: #c2cde0; font-size: .69rem; font-weight: 700; }
 .score-grid { display: grid; grid-template-columns: 1fr 25px 1fr; align-items: center; gap: 8px; padding: 23px 14px; }
 .team-score { display: flex; align-items: center; gap: 9px; color: #c1ccdf; }
+.team-score { border-radius: 7px; }
+.team-score:hover .team-code { text-decoration: underline; text-underline-offset: 4px; }
+.team-arrow { color: var(--mint); font-size: .75em; }
 .team-score[data-batting="true"] { color: var(--ink); }
 .team-away { flex-direction: row-reverse; text-align: right; }
 .team-code { font-weight: 850; font-size: .88rem; letter-spacing: .07em; white-space: nowrap; }

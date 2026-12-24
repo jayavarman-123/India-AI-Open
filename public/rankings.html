@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b101c">
+  <meta name="description" content="Explore dated ICC world rankings and international cricket records by format.">
+  <title>World rankings · Krikbuzz Live</title>
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/world.css">
+  <script type="module" src="/rankings.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame header-inner">
+      <a class="brand" href="/" aria-label="Krikbuzz Live home"><span class="brand-icon" aria-hidden="true"></span><span>Krikbuzz<span class="brand-live">Live</span></span></a>
+      <a class="button button-quiet" href="/cricket">Cricket hub</a>
+    </div>
+  </header>
+  <main class="frame world-page">
+    <div class="reference-hero">
+      <p class="reference-kicker">INTERNATIONAL CRICKET</p>
+      <h1>World rankings</h1>
+      <p>Teams and players across Tests, ODIs and T20 internationals.</p>
+    </div>
+    <p class="reference-status" id="rank-status" role="status">Loading world rankings…</p>
+    <button class="button button-quiet" id="rank-retry" type="button" hidden>Retry</button>
+    <div id="rank-content" hidden>
+      <div class="ranking-tools">
+        <div class="ranking-control-grid">
+          <label>Competition<select id="ranking-division"><option value="mens">Men</option><option value="womens">Women</option></select></label>
+          <label>Format<select id="ranking-format"><option value="test">Test</option><option value="odi">ODI</option><option value="t20i">T20I</option></select></label>
+          <label>Ranking<select id="ranking-category"><option value="team">Teams</option><option value="bowling">Bowling</option><option value="batting">Batting</option><option value="allrounder">All-rounders</option></select></label>
+        </div>
+        <p class="reference-meta" id="ranking-edition"></p>
+      </div>
+      <section class="reference-section" aria-labelledby="leaders-heading">
+        <h2 id="leaders-heading">Format leaders</h2>
+        <div class="leader-strip" id="format-leaders"></div>
+      </section>
+      <section class="reference-section reference-panel" aria-labelledby="rank-title">
+        <div class="panel-heading">
+          <div><h2 id="rank-title">Rankings</h2><p id="visible-count" class="reference-meta" role="status"></p></div>
+          <a class="reference-link" id="ranking-source" href="https://www.icc-cricket.com/rankings">Official ICC table ↗</a>
+        </div>
+        <div class="rank-search">
+          <label class="sr-only" for="ranking-search">Search teams and players</label>
+          <input type="search" id="ranking-search" placeholder="Search this table…" maxlength="60">
+        </div>
+        <div class="ranking-table-scroll" role="region" aria-labelledby="rank-title" tabindex="0">
+          <table class="reference-table">
+            <thead><tr><th scope="col">Rank</th><th scope="col" id="ranking-name-column">Team</th><th scope="col" id="ranking-team-column" hidden>Team</th><th scope="col">Rating</th></tr></thead>
+            <tbody id="ranking-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="reference-section" aria-labelledby="records-title">
+        <div class="panel-heading"><div><h2 id="records-title">World records</h2><p class="reference-meta" id="records-context"></p></div></div>
+        <div class="record-grid" id="world-records"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="frame page-footer"><span>Krikbuzz Live</span><span>International cricket reference data</span></footer>
+</body>
+</html>

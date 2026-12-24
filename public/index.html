@@ -20,6 +20,7 @@
       <nav class="main-nav" aria-label="Main navigation">
         <a class="nav-active" href="#match">Match centre</a>
         <a href="/cricket">Cricket hub</a>
+        <a href="/rankings">Rankings</a>
         <a href="#leaderboard">Leaderboard</a>
         <a href="#fan-chat">Fan chat</a>
       </nav>
@@ -46,15 +47,15 @@
         <span class="hero-game" id="game-label">Demo match</span>
       </div>
       <div class="score-grid">
-        <div class="team-score" id="team-ind">
+        <a class="team-score" id="team-ind" href="/teams/IND">
           <span class="flag flag-ind" aria-hidden="true"></span>
-          <div><p class="team-code">IND <span class="team-name">India</span></p><p class="score">—</p><p class="overs">Waiting to bat</p></div>
-        </div>
+          <div><p class="team-code">IND <span class="team-name">India</span> <span class="team-arrow" aria-hidden="true">↗</span><span class="sr-only"> · Squad and team profile</span></p><p class="score">—</p><p class="overs">Waiting to bat</p></div>
+        </a>
         <div class="score-middle" aria-hidden="true"><span></span><b>VS</b><span></span></div>
-        <div class="team-score team-away" id="team-aus">
+        <a class="team-score team-away" id="team-aus" href="/teams/AUS">
           <span class="flag flag-aus" aria-hidden="true">✦</span>
-          <div><p class="team-code">AUS <span class="team-name">Australia</span></p><p class="score">—</p><p class="overs">Waiting to bat</p></div>
-        </div>
+          <div><p class="team-code">AUS <span class="team-name">Australia</span> <span class="team-arrow" aria-hidden="true">↗</span><span class="sr-only"> · Squad and team profile</span></p><p class="score">—</p><p class="overs">Waiting to bat</p></div>
+        </a>
       </div>
       <div class="hero-bottom">
         <div>
@@ -135,6 +136,7 @@
           <div class="suggested-questions" aria-label="Suggested questions">
             <button type="button" class="chip" data-question="Who is the top scorer?">Top scorer?</button>
             <button type="button" class="chip" data-question="What is the current run rate?">Run rate?</button>
+            <button type="button" class="chip" data-question="Who is the No. 1 T20I bowler?">No. 1 T20I bowler?</button>
           </div>
           <form class="entry-form" id="ask-form">
             <label class="sr-only" for="question">Ask a match question</label>
