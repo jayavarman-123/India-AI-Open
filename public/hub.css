@@ -1,0 +1,35 @@
+.cricket-hub { padding-block: 26px; }
+.hub-hero { min-height: 210px; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; padding: clamp(18px, 4vw, 40px); border-radius: 20px; border: 1px solid #344961; background: linear-gradient(90deg, #081727f6, #10283f9c 75%), url('/stadium.jpg') center / cover; }
+.hub-hero h1 { font-size: clamp(2.1rem, 6vw, 4.3rem); line-height: 1; letter-spacing: -.075em; margin: 8px 0; }
+.hub-hero p:not(.hub-label), .hub-heading p, .hub-status, .result-meta { color: #afbdd0; font-size: .83rem; }
+.hub-label { color: var(--mint); font-weight: 810; letter-spacing: .13em; font-size: .7rem; }
+.hub-nav { margin-top: 17px; display: flex; flex-wrap: wrap; gap: 7px; }
+.hub-nav a { padding: 7px 10px; background: #151f30; border-radius: 7px; border: 1px solid #354259; font-size: .84rem; }
+.hub-nav a:hover { border-color: var(--mint); }
+.hub-status { margin-block: 20px 8px; }
+.hub-section { margin-top: 26px; }
+.hub-heading { margin-bottom: 11px; display: flex; justify-content: space-between; align-items: end; }
+.hub-heading h2 { font-size: 1.25rem; margin-bottom: 3px; }
+.fixture-grid, .report-grid, .stats-grid { display: grid; gap: 9px; }
+.fixture-grid { grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr)); }
+.fixture-card, .result-card, .hub-table, .report-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.fixture-card, .hub-table, .report-card { padding: 13px; }
+.fixture-card h3 { font-size: 1.12rem; margin-block: 5px; }
+.result-list { display: grid; gap: 8px; }
+.result-card summary, .report-card summary { list-style-position: inside; cursor: pointer; }
+.result-card summary { padding: 12px; }
+.result-card summary::marker, .report-card summary::marker { color: var(--mint); }
+.result-card summary strong { color: #e7f7f0; }
+.result-card p { margin: 4px 0 0; }
+.result-scorecards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; border-top: 1px solid var(--border); padding: 12px; }
+.hub-table h3, .result-scorecards h3 { margin-bottom: 8px; }
+.stats-grid { grid-template-columns: 1fr 1.2fr; }
+.table-scroll { overflow: auto; max-width: 100%; }
+.hub-table table, .result-scorecards table { border-collapse: collapse; width: 100%; font-size: .8rem; }
+.hub-table th, .hub-table td, .result-scorecards th, .result-scorecards td { text-align: left; white-space: nowrap; padding: 6px 7px; border-bottom: 1px solid #273449; }
+.hub-table th, .result-scorecards th { color: var(--muted); font-size: .72rem; }
+.report-grid { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.report-card strong { display: inline; }
+.report-card small { display: block; margin-bottom: 3px; }
+.report-card p { color: #adbbce; font-size: .84rem; margin-top: 7px; }
+@media (max-width: 670px) { .stats-grid { grid-template-columns: 1fr; } }

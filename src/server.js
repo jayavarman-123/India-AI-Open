@@ -1,4 +1,5 @@
 import { createMatchServer } from './app.js';
+import { mailConfig } from './email-verification.js';
 import { createRedisPublisher } from './redis.js';
 
 const env = process.env;
@@ -9,7 +10,14 @@ if (Boolean(env.AI_API_KEY) !== Boolean(env.AI_MODEL)) {
   throw new Error('Set both AI_API_KEY and AI_MODEL to enable AI services.');
 }
 const relay = env.REDIS_URL ? createRedisPublisher({ url: env.REDIS_URL, channel: env.REDIS_CHANNEL }) : undefined;
+const email = mailConfig(env);
 const config = {
+  email,
+  social: {
+    origin: env.AUTH_ORIGIN || env.PUBLIC_ORIGIN,
+    google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
+    facebook: { clientId: env.FACEBOOK_CLIENT_ID, clientSecret: env.FACEBOOK_CLIENT_SECRET, graphVersion: env.FACEBOOK_GRAPH_VERSION },
+  },
   relay,
   databasePath: env.DATABASE_PATH || './data/krikbuzz.sqlite',
   admin: credentials('ADMIN'), fan: credentials('FAN'), publicOrigin: env.PUBLIC_ORIGIN,
@@ -22,8 +30,10 @@ const config = {
 };
 
 const port = Number(env.PORT || 3000);
+const host = env.HOST || (email.local ? '127.0.0.1' : '0.0.0.0');
+if (email.local && !['localhost', '127.0.0.1', '::1'].includes(host)) throw new Error('Local mail preview requires a loopback listener.');
 const runtime = await createMatchServer(config);
-runtime.server.listen(port, '0.0.0.0', () => {
+runtime.server.listen(port, host, () => {
   console.log(JSON.stringify({ event: 'listening', port, ai: Boolean(config.ai.key) }));
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {

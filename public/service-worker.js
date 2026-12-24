@@ -1,4 +1,4 @@
-const version = 'krikbuzz-shell-v2';
+const version = 'krikbuzz-shell-v3';
 const shell = ['/', '/styles.css', '/app.js', '/engagement.js', '/stadium.jpg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', event => {

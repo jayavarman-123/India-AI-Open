@@ -19,10 +19,12 @@
       <a class="brand" href="#match" aria-label="Krikbuzz Live home"><span class="brand-icon" aria-hidden="true"></span><span>Krikbuzz<span class="brand-live">Live</span></span></a>
       <nav class="main-nav" aria-label="Main navigation">
         <a class="nav-active" href="#match">Match centre</a>
+        <a href="/cricket">Cricket hub</a>
         <a href="#leaderboard">Leaderboard</a>
         <a href="#fan-chat">Fan chat</a>
       </nav>
       <div class="account">
+        <a class="button button-quiet hub-mobile-link" href="/cricket">Cricket hub</a>
         <button type="button" class="button button-quiet" id="admin-simulate" hidden>Simulate</button>
         <button type="button" class="button button-quiet" id="account-button">Sign in <span aria-hidden="true">↗</span></button>
       </div>
@@ -161,17 +163,5 @@
   <footer class="frame page-footer"><span>Krikbuzz Live</span><span>Always-live simulated cricket</span></footer>
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <dialog id="auth-dialog" aria-labelledby="auth-title">
-    <div class="dialog-top"><h2 id="auth-title">Sign in</h2><button class="button square button-quiet" type="button" id="auth-close" aria-label="Close dialog">×</button></div>
-    <p id="auth-description">Join the match to place predictions and post in fan chat.</p>
-    <form id="auth-form">
-      <label id="auth-name-label" hidden>Display name<input name="name" autocomplete="nickname" minlength="2" maxlength="40"></label>
-      <label>Email<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
-      <label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
-      <p class="feedback" id="auth-feedback" role="alert" hidden></p>
-      <button type="submit" class="button button-primary full" id="auth-submit">Sign in</button>
-    </form>
-    <p class="dialog-register"><span id="auth-mode-prompt">New to Krikbuzz Live?</span> <button type="button" class="text-button" id="auth-toggle">Create an account</button></p>
-  </dialog>
 </body>
 </html>

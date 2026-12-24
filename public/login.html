@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b101c">
+  <meta name="description" content="Sign in to Krikbuzz Live to make predictions and join fan chat.">
+  <title>Sign in · Krikbuzz Live</title>
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/account.css">
+  <script type="module" src="/login.js"></script>
+</head>
+<body class="account-page">
+  <header class="account-header">
+    <a class="brand" href="/" aria-label="Krikbuzz Live home"><span class="brand-icon" aria-hidden="true"></span><span>Krikbuzz<span class="brand-live">Live</span></span></a>
+    <a class="account-back" id="guest-link" href="/">← Match centre</a>
+  </header>
+  <main class="account-layout">
+    <aside class="account-visual" aria-label="Krikbuzz Live match centre">
+      <div class="visual-top"><span class="visual-dot"></span> LIVE MATCH CENTRE</div>
+      <div class="visual-content">
+        <p class="visual-kicker">THE FAN CLUB</p>
+        <p class="visual-heading">Every ball.<br><em>Right here.</em></p>
+        <p class="visual-caption">Call the next over, follow the score, and join the conversation.</p>
+        <p class="visual-fixture"><span>IND</span><b>vs</b><span>AUS</span><small>DEMO SERIES</small></p>
+      </div>
+    </aside>
+    <section class="account-panel" aria-labelledby="account-title">
+      <p class="account-eyebrow">YOUR KRIKBUZZ ACCOUNT</p>
+      <h1 id="account-title">Welcome back.</h1>
+      <p id="account-description" class="account-description">Sign in to make predictions and join fan chat.</p>
+      <div class="account-social" id="social-options">
+        <a class="login-provider" data-provider="google" aria-disabled="true" role="link"><span class="provider-google" aria-hidden="true">G</span> Google</a>
+        <a class="login-provider" data-provider="facebook" aria-disabled="true" role="link"><span class="provider-facebook" aria-hidden="true">f</span> Facebook</a>
+      </div>
+      <p class="provider-note" id="provider-note" hidden></p>
+      <div class="account-divider" id="email-divider"><span>or continue with email</span></div>
+      <form id="credentials" class="account-form" method="post" action="/api/auth/login">
+        <label id="name-field" hidden>Display name<input name="name" maxlength="40" autocomplete="nickname" placeholder="Your name"></label>
+        <label>Email address<input name="email" type="email" autocomplete="username" maxlength="254" required placeholder="you@example.com"></label>
+        <label>Password
+          <span class="password-field">
+            <input name="password" type="password" autocomplete="current-password" maxlength="128" required placeholder="Your password">
+            <button type="button" class="text-button password-toggle" id="password-toggle" aria-pressed="false">Show</button>
+          </span>
+        </label>
+        <button class="button button-primary account-submit" id="credentials-submit" type="submit">Sign in</button>
+      </form>
+      <form id="verify-form" class="account-form" method="post" action="/api/auth/email/verify" hidden>
+        <label>Verification code<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required></label>
+        <button class="button button-primary account-submit" type="submit">Verify email</button>
+        <div class="verification-actions">
+          <button class="text-button" type="button" id="resend">Send another code</button>
+          <button class="text-button" type="button" id="restart">Use a different account</button>
+        </div>
+        <p class="provider-note" id="mailbox-note" hidden>Local preview. The code is saved in <code>data/email-preview.jsonl</code>.</p>
+      </form>
+      <p class="account-feedback" id="account-feedback" role="status" hidden></p>
+      <p class="account-switch" id="account-switch"><span id="switch-label">New to Krikbuzz?</span> <button class="text-button" type="button" id="switch-mode">Create an account</button></p>
+    </section>
+  </main>
+</body>
+</html>

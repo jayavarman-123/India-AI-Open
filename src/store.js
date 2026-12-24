@@ -11,11 +11,32 @@ export function openStore(path) {
     PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
-      password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('fan', 'admin'))
+      password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('fan', 'admin')),
+      email_verified_at TEXT
     ) STRICT;
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
       expires INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS email_challenges (
+      user_id TEXT PRIMARY KEY REFERENCES users(id), challenge_id TEXT NOT NULL, digest BLOB NOT NULL,
+      expires INTEGER NOT NULL, sent_at INTEGER NOT NULL, attempts INTEGER NOT NULL,
+      window_start INTEGER NOT NULL, sends INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS social_identities (
+      provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id),
+      PRIMARY KEY(provider, subject)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS social_flows (
+      state_hash TEXT PRIMARY KEY, binding_hash TEXT NOT NULL, provider TEXT NOT NULL,
+      verifier TEXT NOT NULL, nonce TEXT NOT NULL, expires INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS social_handoffs (
+      code_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS match_archive (
+      match_id TEXT NOT NULL, game INTEGER NOT NULL, seq INTEGER NOT NULL,
+      finished_at TEXT NOT NULL, scorecard TEXT NOT NULL, PRIMARY KEY(match_id, game)
     ) STRICT;
     CREATE TABLE IF NOT EXISTS balls (
       match_id TEXT NOT NULL, seq INTEGER NOT NULL, innings INTEGER NOT NULL, over INTEGER NOT NULL,
@@ -45,6 +66,9 @@ export function openStore(path) {
       PRIMARY KEY(match_id, innings)
     ) STRICT;
   `);
+  if (!db.prepare('PRAGMA table_info(users)').all().some(column => column.name === 'email_verified_at')) {
+    db.exec('ALTER TABLE users ADD COLUMN email_verified_at TEXT');
+  }
   const statements = new Map();
   const sql = query => {
     if (!statements.has(query)) statements.set(query, db.prepare(query));

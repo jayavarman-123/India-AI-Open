@@ -47,7 +47,10 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | Feature | Status |
 | --- | --- |
 | Live score, legal overs, run rate, ball commentary, and reconnect replay | Implemented |
-| Signup, login, persisted sessions, and admin-only simulator | Implemented |
+| Dedicated account page, signup, login, persisted sessions, and admin-only simulator | Implemented |
+| Email OTP | Local mailbox preview or SMTP delivery. With verification enabled, protected actions require a verified email. |
+| Google and Facebook sign-in | Enable with your own provider credentials. Facebook registrations also require email OTP. |
+| Cricket hub | Illustrative fixtures, recent demo results and scorecards, series standings, batting leaders and original reports. |
 | Next-over predictions, over settlement, and live leaderboard | Implemented |
 | Live chat and a rolling limit of five submissions per 10 seconds | Implemented |
 | AI-assisted chat moderation, grounded Ask, delivery commentary, and three-highlight innings summaries | Enable with `AI_API_KEY` and `AI_MODEL`. Local rules and templates cover supported cases without a provider. |
@@ -55,6 +58,27 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | Offline scorecard | PWA caches the application shell and latest synced scorecard. |
 | Wicket push notifications | Opt-in per device after configuring VAPID. Requires a compatible browser. |
 | Voice Ask | Dictates into the existing question field in browsers with speech recognition. Review and send the text to Ask. |
+
+## Email and social sign-in
+
+Open `/login` to sign in or create an account. The score and Cricket hub remain available to guests. To test verification locally, set `AUTH_EMAIL_MODE=local` in `.env` and run the app on loopback. The six-digit code is written to `data/email-preview.jsonl`, a Git-ignored file. Use a test email address. Local mode sends no outbound email and is rejected in production.
+
+For real email delivery, set `AUTH_EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM`. Set `AUTH_CODE_SECRET` to a persistent random secret of at least 32 characters. Generate one privately using `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Store credentials in the hosting environment. Codes expire after 10 minutes. Resends use a 60-second cooldown and an hourly limit. Five failed guesses lock a code.
+
+Set `AUTH_ORIGIN` to the exact browser origin. For a local callback example, use `http://127.0.0.1:3000`. On a public host, use its HTTPS origin. Register the exact callback URLs in the provider dashboards:
+
+| Provider | Environment variables | Callback path |
+| --- | --- | --- |
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `/api/auth/social/google/callback` |
+| Facebook | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`, optional `FACEBOOK_GRAPH_VERSION` | `/api/auth/social/facebook/callback` |
+
+Facebook sign-in requires an enabled email verification transport. In production, use SMTP. Google addresses outside a Google-managed email domain also require a separate verification code. If an email already has a Krikbuzz account, use that account’s original sign-in method. Configure consent screens, test users and required provider approvals in your own accounts. [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) · [Meta Graph API and Facebook Login](https://developers.facebook.com/docs/graph-api/get-started).
+
+Without a configured email transport, the original signup/login demo API still works. Use SMTP with verification enabled on a public deployment.
+
+## Cricket hub
+
+Open `/cricket` for the illustrative fixture calendar, completed demo scorecards, standings and batting stats over up to 30 recent completed games, and reports written from recorded results. The dates and scores on this page are simulated.
 
 ## Wicket alerts and voice input
 

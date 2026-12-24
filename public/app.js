@@ -23,7 +23,6 @@ let snapshotTimeout;
 let toastTimeout;
 let predictionWorking = false;
 let predictionFormKey = '';
-let authMode = 'login';
 
 function readStorage(storage, key) {
   try { return JSON.parse(storage.getItem(key)); } catch { return null; }
@@ -69,6 +68,11 @@ async function api(path, { method = 'GET', body, auth = false } = {}) {
     if (response.status === 401 && token && session?.token === token) {
       setSession(null);
       toast('Your session ended. Sign in again to continue.');
+    }
+    if (response.status === 403 && data.code === 'email_verification_required' && token && session?.token === token) {
+      writeStorage(sessionStorage, 'krikbuzz-email-pending-v1', { ...session, verificationRequired: true });
+      setSession(null);
+      toast('Verify your email to use predictions, chat and alerts.');
     }
     throw Object.assign(new Error(data.message ?? data.error?.message ??
       (typeof data.error === 'string' ? data.error : 'The request could not be completed. Try again.')),
@@ -519,26 +523,8 @@ async function bootstrap() {
   }
 }
 
-function configureAuth(mode) {
-  authMode = mode;
-  const signup = mode === 'signup';
-  const title = signup ? 'Create your account' : 'Sign in';
-  const form = $('auth-form');
-  $('auth-title').textContent = title;
-  $('auth-submit').textContent = title;
-  $('auth-mode-prompt').textContent = signup ? 'Already have an account?' : 'New to Krikbuzz Live?';
-  $('auth-toggle').textContent = signup ? 'Sign in' : 'Create an account';
-  $('auth-name-label').hidden = !signup;
-  form.elements.name.required = signup;
-  form.elements.password.autocomplete = signup ? 'new-password' : 'current-password';
-  form.elements.password.minLength = signup ? 10 : 0;
-  notice($('auth-feedback'), '');
-}
-
 function signIn() {
-  configureAuth('login');
-  $('auth-dialog').showModal();
-  $('auth-form').elements.email.focus();
+  location.href = '/login?next=' + encodeURIComponent('/' + location.hash);
 }
 
 $('account-button').addEventListener('click', async () => {
@@ -550,35 +536,6 @@ $('account-button').addEventListener('click', async () => {
   catch (error) { if (error.status !== 401) toast('Signed out on this device. Server sign-out could not be confirmed.'); }
   finally { setSession(null); }
 });
-$('auth-close').addEventListener('click', () => $('auth-dialog').close());
-$('auth-toggle').addEventListener('click', () => {
-  configureAuth(authMode === 'login' ? 'signup' : 'login');
-  (authMode === 'signup' ? $('auth-form').elements.name : $('auth-form').elements.email).focus();
-});
-$('auth-dialog').addEventListener('close', () => $('auth-form').reset());
-$('auth-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const mode = authMode;
-  const form = event.currentTarget;
-  const fields = Object.fromEntries(new FormData(form));
-  const body = { email: fields.email.trim(), password: fields.password };
-  if (mode === 'signup') body.name = fields.name.trim();
-  $('auth-submit').disabled = true;
-  $('auth-toggle').disabled = true;
-  notice($('auth-feedback'), 'Connecting…');
-  try {
-    const result = await api('/api/auth/' + mode, { method: 'POST', body });
-    setSession(result);
-    $('auth-dialog').close();
-    toast('You’re signed in, ' + result.user.name + '.');
-  } catch (error) {
-    notice($('auth-feedback'), errorText(error), true);
-  } finally {
-    $('auth-submit').disabled = false;
-    $('auth-toggle').disabled = false;
-  }
-});
-
 $('prediction-submit').addEventListener('click', event => {
   if (session) return;
   event.preventDefault();

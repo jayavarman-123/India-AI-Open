@@ -41,6 +41,9 @@ flowchart LR
 | --- | --- |
 | `users` | User ID, unique canonical email, display name, salted scrypt hash, and role |
 | `sessions` | SHA-256 token digest, user ID and expiry. Session tokens expire after 24 hours. |
+| `email_challenges` | Per-account challenge digest, expiry, failed attempts and resend window |
+| `social_identities`, `social_flows`, `social_handoffs` | Provider subject mapping and short-lived, one-time browser state |
+| `match_archive` | Completed game projection with both batting scorecards and final result |
 | `balls` | `(match_id, seq)` primary key, innings, over, runs, full event and post-delivery score, commentary, commentary source. Secondary index covers over settlement. |
 | `predictions` | `(match_id, innings, over, user_id)` primary key. Bucket, points and voided state stored per entry. Unsettled or voided points are null. |
 | `chat` | Message ID, match ID, user ID, text and timestamp |
@@ -50,6 +53,14 @@ flowchart LR
 The full score snapshot in each ball makes both a fresh boot and a reconnect independent of preceding calculations by the browser. It costs additional disk per ball. Match `demo` never reuses a sequence number or an innings number. Legal balls advance the overs clock, while wides and no-balls contribute to total runs and the prediction bucket. A chase ends when the target is reached. If an innings ends mid-over, the runs already recorded settle that over.
 
 During a delivery transaction, the simulator assigns the next sequence, inserts the delivery, and settles predictions when an over or innings finishes. The prediction handler validates the offered innings and over and inserts the fan's pick synchronously. Both operations serialize on the same event loop, so a first delivery and a late prediction cannot both win the same race. A chase that ends early voids picks for later overs of that innings. A unique key protects retries and duplicate submissions.
+
+## Account boundary and cricket discovery
+
+The account page uses the existing bearer-token API. In SMTP mode, a session issued before email verification can request or verify a code and sign out. Prediction, chat, admin simulation and push registration require a verified account. The server stores a keyed digest of each code with a short expiry, bounded guesses and a resend window. Successful verification rotates the session. Mail delivery uses a TLS-protected SMTP connection, independent of score updates. Local preview files are disabled in production.
+
+Google uses an OpenID Connect authorization-code flow with state, PKCE, nonce and token signature checks. Facebook uses a browser-bound state and server-side authorization-code exchange followed by email verification. Short-lived HTTP-only cookies bind each callback to the initiating browser and deliver a single-use handoff. Bearer tokens stay out of redirect URLs. A matching email never silently links a provider to an existing account. For multiple API writer instances, move challenge storage, shared limits and account identity to the shared datastore.
+
+At the end of a chase, the writer stores a scorecard projection with the final delivery in the same transaction. The Cricket hub reads the most recent 30 projections for standings, batting stats and report summaries. It serves a separate illustrative fixture calendar. These read paths leave the delivery sequence and replay contract unchanged.
 
 ## WebSocket ordering and recovery
 

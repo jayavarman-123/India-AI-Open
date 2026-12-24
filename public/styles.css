@@ -36,6 +36,7 @@ section[id], main[id] { scroll-margin-top: 86px; }
 .brand-icon { position: relative; width: 30px; height: 30px; border-radius: 9px; background: var(--mint); display: grid; place-items: center; transform: rotate(-8deg); }
 .brand-icon::before { content: ''; width: 17px; height: 17px; border: 1.8px solid #102824; border-radius: 50%; }
 .brand-icon::after { content: ''; position: absolute; width: 7px; height: 16px; border-inline: 1.5px dashed #102824; transform: rotate(43deg); }
+.hub-mobile-link { display: inline-flex; }
 .main-nav { display: none; align-self: stretch; gap: 26px; align-items: stretch; }
 .main-nav a { display: grid; place-items: center; position: relative; color: var(--muted); font-size: .83rem; font-weight: 650; }
 .main-nav a:hover, .main-nav .nav-active { color: var(--ink); }
@@ -177,14 +178,6 @@ input::placeholder { color: #929fb6; }
 .chat-item strong { color: #bdd4ff; margin-right: 6px; }
 .chat-item time { color: var(--muted); font-size: .65rem; }
 .page-footer { border-top: 1px solid var(--border); color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-block: 16px; font-size: .73rem; }
-dialog { border: 1px solid #3b4b64; border-radius: 16px; background: var(--card); color: var(--ink); width: min(410px, 100% - 28px); padding: 19px; }
-dialog::backdrop { background: #020612cc; backdrop-filter: blur(3px); }
-.dialog-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.dialog-top h2 { font-size: 1.34rem; }
-dialog > p { color: var(--muted); margin: 12px 0; font-size: .84rem; }
-#auth-form { display: grid; gap: 11px; }
-#auth-form label { display: grid; gap: 4px; font-size: .81rem; }
-.dialog-register { margin-bottom: 0; text-align: center; }
 .text-button { color: var(--mint); border: 0; background: none; padding: 3px; font-size: inherit; text-decoration: underline; }
 .toast { position: fixed; z-index: 6; bottom: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(420px, 100% - 24px); padding: 9px 13px; border: 1px solid #47617b; background: var(--raised); border-radius: 9px; font-size: .82rem; }
 @media (min-width: 450px) {
@@ -199,6 +192,7 @@ dialog > p { color: var(--muted); margin: 12px 0; font-size: .84rem; }
 @media (min-width: 720px) {
   .frame { width: min(100% - 64px, 1170px); }
   .main-nav { display: flex; }
+  .hub-mobile-link { display: none; }
   .main { padding-top: 42px; }
   .header-inner { min-height: 65px; }
   .main-grid { grid-template-columns: minmax(0, 1.55fr) minmax(275px, 1fr); gap: 18px; margin-top: 18px; }

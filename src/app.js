@@ -7,6 +7,9 @@ import { createAuth, emailAddress, rateLimit, validPassword } from './auth.js';
 import { buckets, bucketFor, commentaryLines, delivery, maxOvers, predictionWindow, summaryLines, teams, topScorers } from './cricket.js';
 import { createHub, replayPageSize, sequence } from './hub.js';
 import { createPushService } from './push.js';
+import { createEmailVerification } from './email-verification.js';
+import { createSocial } from './social-auth.js';
+import { createCricketHub } from './cricket-hub.js';
 import { openStore } from './store.js';
 
 const matchId = 'demo';
@@ -21,15 +24,18 @@ const inputText = (value, max) => {
 
 export async function createMatchServer({
   databasePath = ':memory:', intervalMs = 2600, autoSimulate = true, random = Math.random,
-  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig,
+  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig,
 } = {}) {
   const store = openStore(databasePath);
   const { db, sql, transaction, readBall } = store;
   const auth = createAuth(store);
   const ai = createAI({ baseUrl: 'https://api.groq.com/openai/v1', ...aiConfig });
 
+  const verification = createEmailVerification(store, emailConfig);
   let push;
+  let social;
   try {
+    social = createSocial(store, auth, verification, socialConfig);
     push = createPushService(store, pushConfig);
     for (const [role, config, name] of [['admin', admin, 'Demo Admin'], ['fan', fan, 'Demo Fan']]) {
       if (!config) continue;
@@ -37,7 +43,8 @@ export async function createMatchServer({
       if (!email || !validPassword(config.password, 12)) throw new Error('Invalid ' + role + ' bootstrap credentials');
       const existing = auth.find(email);
       if (existing && existing.role !== role) throw new Error('Bootstrap account already has a different role');
-      if (!existing) await auth.add(email, config.password, name, role);
+      const user = existing ?? await auth.add(email, config.password, name, role);
+      auth.markVerified(user.id);
     }
   } catch (error) {
     db.close();
@@ -45,8 +52,10 @@ export async function createMatchServer({
   }
 
   let latest = readBall(sql('SELECT * FROM balls WHERE match_id = ? ORDER BY seq DESC LIMIT 1').get(matchId));
+  const cricket = createCricketHub(store, latest);
   let lastTick = Date.now();
   let stopping = false;
+  const codeLimit = rateLimit(25, 60_000);
   const authLimit = rateLimit(20, 60_000);
   const chatLimit = rateLimit(5, 10_000);
   const askLimit = rateLimit(15, 60_000);
@@ -129,6 +138,7 @@ export async function createMatchServer({
     const settled = transaction(() => {
       sql('INSERT INTO balls VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(matchId, ball.seq, ball.innings, ball.over, ball.runs, JSON.stringify(ball), lines[0], commentarySource);
+      cricket.record(ball);
       if (highlights) {
         sql('INSERT INTO innings_summaries VALUES (?, ?, ?, ?)')
           .run(matchId, ball.innings, JSON.stringify(highlights), commentarySource);
@@ -157,10 +167,23 @@ export async function createMatchServer({
     return ball;
   }
 
-  function authenticate(req, res, next) {
+  function identify(req, res, next) {
     req.user = auth.lookup(req.get('authorization'));
     if (!req.user) return fail(res, 401, 'Sign in to continue.');
     next();
+  }
+
+  function authenticate(req, res, next) {
+    identify(req, res, () => {
+      if (verification.enabled && !req.user.email_verified_at) {
+        return res.status(403).json({ code: 'email_verification_required', error: 'Verify your email to continue.' });
+      }
+      next();
+    });
+  }
+
+  function sessionFor(user) {
+    return { ...auth.issue(user), verificationRequired: verification.enabled && !user.email_verified_at };
   }
 
   function limit(req, res, limiter, key) {
@@ -190,6 +213,33 @@ export async function createMatchServer({
     res.json({ status: 'ok' });
   });
 
+  app.get('/api/auth/options', (_req, res) => res.json({
+    emailVerification: verification.enabled, localMailbox: verification.local, providers: social.providers,
+  }));
+  app.use('/api/auth/social', (req, res, next) => {
+    if (!limit(req, res, authLimit)) next();
+  }, social.router);
+  app.post('/api/auth/email/send', identify, async (req, res) => {
+    if (limit(req, res, codeLimit)) return;
+    const result = await verification.issue(req.user);
+    if (result.seconds) res.set('Retry-After', String(result.seconds));
+    if (result.status === 'limited') return fail(res, 429, 'Wait before requesting another code.');
+    if (result.status === 'unavailable') return fail(res, 503, 'The email service could not deliver a code. Try again shortly.');
+    if (result.status === 'disabled') return fail(res, 503, 'Email verification is unavailable.');
+    res.json({ status: result.status, retryAfter: result.seconds ?? 0 });
+  });
+  app.post('/api/auth/email/verify', identify, (req, res) => {
+    if (limit(req, res, codeLimit)) return;
+    const result = verification.verify(req.user, req.body?.code);
+    if (result === 'expired') return fail(res, 410, 'That code has expired. Request a new code.');
+    if (result === 'locked') return fail(res, 429, 'Too many guesses. Request a new code.');
+    if (result !== 'verified') return fail(res, 400, 'Enter the correct six-digit code.');
+    const updated = auth.byId(req.user.id);
+    const session = sessionFor(updated);
+    auth.revoke(req.get('authorization'));
+    res.json(session);
+  });
+
   app.post('/api/auth/signup', async (req, res) => {
     if (limit(req, res, authLimit)) return;
     const email = emailAddress(req.body?.email);
@@ -198,7 +248,7 @@ export async function createMatchServer({
     if (!email || !validPassword(password) || !name) return fail(res, 400, 'Enter an email, a name, and a password of 10–128 characters.');
     const user = await auth.add(email, password, name);
     if (!user) return fail(res, 409, 'An account already exists for that email.');
-    res.status(201).json(auth.issue(user));
+    res.status(201).json(sessionFor(user));
   });
   app.post('/api/auth/login', async (req, res) => {
     if (limit(req, res, authLimit)) return;
@@ -207,13 +257,14 @@ export async function createMatchServer({
     if (!email || !validPassword(password, 1)) return fail(res, 401, 'Email or password is incorrect.');
     const user = await auth.check(email, password);
     if (!user) return fail(res, 401, 'Email or password is incorrect.');
-    res.json(auth.issue(user));
+    res.json(sessionFor(user));
   });
-  app.post('/api/auth/logout', authenticate, (req, res) => {
+  app.post('/api/auth/logout', identify, (req, res) => {
     auth.revoke(req.get('authorization'));
     res.status(204).end();
   });
 
+  app.get('/api/cricket', (_req, res) => res.json(cricket.overview()));
   app.get('/api/matches', (_req, res) => {
     const summary = sql('SELECT * FROM innings_summaries WHERE match_id = ? ORDER BY innings DESC LIMIT 1').get(matchId);
     res.json({ matches: [{
@@ -345,6 +396,8 @@ export async function createMatchServer({
   });
 
   app.use('/api', (_req, res) => fail(res, 404, 'Endpoint not found.'));
+  app.get('/login', (_req, res) => res.sendFile('login.html', { root: publicDir }));
+  app.get('/cricket', (_req, res) => res.sendFile('cricket.html', { root: publicDir }));
   app.use(express.static(publicDir, { maxAge: 0 }));
   app.use((_req, res) => res.status(404).send('Page not found.'));
   app.use((error, _req, res, next) => {
@@ -357,9 +410,11 @@ export async function createMatchServer({
 
   const maintenance = setInterval(() => {
     const now = Date.now();
-    for (const limiter of [authLimit, chatLimit, askLimit, predictLimit, pushLimit, simulateLimit]) limiter.clean(now);
+    for (const limiter of [authLimit, codeLimit, chatLimit, askLimit, predictLimit, pushLimit, simulateLimit]) limiter.clean(now);
     try {
       auth.clean(now);
+      verification.clean(now);
+      social.clean(now);
       push.expire(now);
     } catch (error) {
       report('session_cleanup_failed', error);

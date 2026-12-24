@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b101c">
+  <meta name="description" content="Fixtures, scorecards, standings and cricket coverage from the Krikbuzz Live demo.">
+  <title>Cricket hub · Krikbuzz Live</title>
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/hub.css">
+  <script type="module" src="/cricket.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame header-inner">
+      <a class="brand" href="/" aria-label="Krikbuzz Live home"><span class="brand-icon" aria-hidden="true"></span><span>Krikbuzz<span class="brand-live">Live</span></span></a>
+      <a class="button button-quiet" href="/">Live match</a>
+    </div>
+  </header>
+  <main class="frame cricket-hub">
+    <div class="hub-hero">
+      <div>
+        <p class="hub-label">INDIA &amp; AUSTRALIA</p>
+        <h1>Cricket hub</h1>
+        <p>Fixtures, results and form from the Krikbuzz demo series.</p>
+      </div>
+      <a class="button button-primary" href="/">Watch the live demo</a>
+    </div>
+    <nav class="hub-nav" aria-label="Cricket hub">
+      <a href="#fixtures">Fixtures</a>
+      <a href="#results">Results</a>
+      <a href="#stats">Stats</a>
+      <a href="#reports">Reports</a>
+    </nav>
+    <p class="hub-status" id="hub-status" role="status">Loading cricket data…</p>
+    <button class="button button-quiet" id="retry-hub" hidden>Retry</button>
+    <div id="hub-content" hidden>
+      <section class="hub-section" id="fixtures" aria-labelledby="fixtures-title">
+        <div class="hub-heading"><div><h2 id="fixtures-title">Fixture calendar</h2><p>Illustrative fixtures · local times</p></div></div>
+        <div class="fixture-grid" id="fixture-list"></div>
+      </section>
+      <section class="hub-section" id="results" aria-labelledby="results-title">
+        <div class="hub-heading"><div><h2 id="results-title">Recent results</h2><p>Completed demo games with scorecards</p></div></div>
+        <div class="result-list" id="result-list"></div>
+      </section>
+      <section class="hub-section" id="stats" aria-labelledby="stats-title">
+        <div class="hub-heading"><div><h2 id="stats-title">Series stats</h2><p id="sample-caption"></p></div></div>
+        <div class="stats-grid">
+          <div class="hub-table"><h3>Standings</h3><div id="standings-table"></div></div>
+          <div class="hub-table"><h3>Batting leaders</h3><div id="batting-table"></div></div>
+        </div>
+      </section>
+      <section class="hub-section" id="reports" aria-labelledby="reports-title">
+        <div class="hub-heading"><div><h2 id="reports-title">Reports &amp; guides</h2><p>Demo match recaps and original cricket explainers</p></div></div>
+        <div class="report-grid" id="report-list"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="frame page-footer"><span>Krikbuzz Live</span><span>Simulated cricket data</span></footer>
+</body>
+</html>

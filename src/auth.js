@@ -8,20 +8,44 @@ const fakeSalt = randomBytes(16);
 
 export function emailAddress(value) {
   const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
-  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+  if (email.length > 254) return null;
+  const [local, domain, extra] = email.split('@');
+  if (extra !== undefined || !domain || local.length > 64 ||
+      !/^[a-z0-9.!#$%&'*+/=?^_{|}~\x60-]+$/.test(local) ||
+      local.startsWith('.') || local.endsWith('.') || local.includes('..')) return null;
+  return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(domain) ? email : null;
 }
 
 export const validPassword = (value, min = 10) =>
   typeof value === 'string' && value.length >= min && value.length <= 128;
 
 export function publicUser(user) {
-  return { id: user.id, name: user.name, email: user.email, role: user.role };
+  return { id: user.id, name: user.name, email: user.email, role: user.role, emailVerified: Boolean(user.email_verified_at) };
 }
 
-export function createAuth({ sql }) {
+export function createAuth({ sql, transaction }) {
+  const byId = id => sql('SELECT * FROM users WHERE id = ?').get(id);
   const find = email => sql('SELECT * FROM users WHERE email = ?').get(email);
   return {
-    find,
+    find, byId,
+    markVerified(id) {
+      sql('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')
+        .run(new Date().toISOString(), id);
+    },
+    fromProvider({ provider, subject, email, name, emailVerified }) {
+      return transaction(() => {
+        const identity = sql('SELECT user_id FROM social_identities WHERE provider = ? AND subject = ?')
+          .get(provider, subject);
+        if (identity) return byId(identity.user_id);
+        if (find(email)) return null;
+        const id = randomUUID();
+        sql('INSERT INTO users(id, email, name, password_hash, role, email_verified_at) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(id, email, name, 'social', 'fan', emailVerified ? new Date().toISOString() : null);
+        sql('INSERT INTO social_identities(provider, subject, user_id) VALUES (?, ?, ?)')
+          .run(provider, subject, id);
+        return byId(id);
+      });
+    },
     async add(email, password, name, role = 'fan') {
       const salt = randomBytes(16);
       const hash = await derive(password, salt, 64);
@@ -34,9 +58,10 @@ export function createAuth({ sql }) {
     },
     async check(email, password) {
       const user = find(email ?? '');
-      const [salt, hash] = user ? user.password_hash.split(':').map(value => Buffer.from(value, 'hex')) : [fakeSalt, Buffer.alloc(64)];
+      const hasPassword = user && user.password_hash !== 'social';
+      const [salt, hash] = hasPassword ? user.password_hash.split(':').map(value => Buffer.from(value, 'hex')) : [fakeSalt, Buffer.alloc(64)];
       const actual = await derive(password, salt, 64);
-      return timingSafeEqual(actual, hash) && user ? user : null;
+      return timingSafeEqual(actual, hash) && hasPassword ? user : null;
     },
     issue(user) {
       const token = randomBytes(32).toString('base64url');
