@@ -1,0 +1,129 @@
+# Krikbuzz Live architecture
+
+## Runtime
+
+One Node.js process serves the responsive web client, REST API, WebSocket hub, and simulator. The simulator produces a delivery every 2.6 seconds during normal operation. SQLite in WAL mode is the source of truth. An OpenAI-compatible endpoint handles bounded classifications and template selection outside the delivery transaction. The default deployment keeps the entire database on one persistent disk. Optional Redis gateways scale WebSocket connections independently of this writer.
+
+```mermaid
+flowchart LR
+    Browser["Mobile browser"] <-->|"HTTPS and WebSocket"| Edge["TLS reverse proxy"]
+    Edge <--> API["Express and static files"]
+    Edge <--> Hub["ws hub"]
+    Timer["Demo simulator"] --> Engine["Cricket reducer and settlement"]
+    API -->|"Admin delivery"| Engine
+    Engine -->|"Commit delivery and scores"| DB[("SQLite WAL")]
+    Engine -->|"Committed delivery"| Hub
+    API <-->|"Sessions, match, picks, chat"| DB
+    Hub -->|"Replay by sequence"| DB
+    Engine -->|"Async commentary and highlights"| AI["AI adapter"]
+    API <-->|"Question intent and moderation"| AI
+    AI <-->|"Limited model inputs"| Provider["OpenAI-compatible provider"]
+    AI -->|"Commentary and summary updates"| DB
+    AI -->|"Supplementary events"| Hub
+```
+
+| Path | Responsibility |
+| --- | --- |
+| `src/app.js` and `src/server.js` | HTTP routes, validation, simulator orchestration and process configuration |
+| `src/cricket.js` | Delivery simulation, scoreboard rules, over settlement inputs and permitted commentary |
+| `src/store.js` | SQLite schema, prepared statements, and write transactions |
+| `src/hub.js` | WebSocket upgrade, paged replay, live subscriptions and backpressure |
+| `src/gateway.js` and `src/redis.js` | Optional Redis relay and WebSocket gateways with bounded HTTP replay from the writer |
+| `src/auth.js` | Password hashing, opaque sessions and request rate limits |
+| `src/ai.js` | Provider adapter, local fallback and facts-only answer rendering |
+| `public/` | Match centre, browser client and offline scorecard service worker |
+| `test/` | Scoring, API, persistence and WebSocket checks |
+
+## Data model
+
+| Table | Key and important fields |
+| --- | --- |
+| `users` | User ID, unique canonical email, display name, salted scrypt hash, and role |
+| `sessions` | SHA-256 token digest, user ID and expiry. Session tokens expire after 24 hours. |
+| `balls` | `(match_id, seq)` primary key, innings, over, runs, full event and post-delivery score, commentary, commentary source. Secondary index covers over settlement. |
+| `predictions` | `(match_id, innings, over, user_id)` primary key. Bucket, points and voided state stored per entry. Unsettled or voided points are null. |
+| `chat` | Message ID, match ID, user ID, text and timestamp |
+| `innings_summaries` | `(match_id, innings)` primary key, three highlights and generation source |
+
+The full score snapshot in each ball makes both a fresh boot and a reconnect independent of preceding calculations by the browser. It costs additional disk per ball. Match `demo` never reuses a sequence number or an innings number. Legal balls advance the overs clock, while wides and no-balls contribute to total runs and the prediction bucket. A chase ends when the target is reached. If an innings ends mid-over, the runs already recorded settle that over.
+
+During a delivery transaction, the simulator assigns the next sequence, inserts the delivery, and settles predictions when an over or innings finishes. The prediction handler validates the offered innings and over and inserts the fan's pick synchronously. Both operations serialize on the same event loop, so a first delivery and a late prediction cannot both win the same race. A chase that ends early voids picks for later overs of that innings. A unique key protects retries and duplicate submissions.
+
+## WebSocket ordering and recovery
+
+1. The browser reads the current snapshot and opens `/ws?matchId=demo&since=<seq>`. The sequence is the last ball already applied. A consumer requesting the full history can use zero.
+2. The hub reads ascending pages after the cursor up to the latest committed head. A replaying socket is outside the live fan-out set.
+3. The hub samples the head again between pages. When the cursor matches the head, it sends `ready` and joins the socket to the live set in the same event-loop turn. A delivery committed during replay is covered by the next read.
+4. Each later delivery is committed and fanned out on the live path. The browser keeps its cursor and supplies it when the socket reconnects. HTTP catch-up is also available.
+5. Ping/pong detects inactive peers. A connection with excessive buffered data is closed and can resume from its last applied sequence. Chat, commentary corrections, summary, and leaderboard events are separate from the ball cursor.
+
+```mermaid
+sequenceDiagram
+    participant F as Fan
+    participant H as WebSocket hub
+    participant D as SQLite
+    participant S as Simulator
+    F->>H: Connect with since=40
+    H->>D: Read committed sequence 41 onwards
+    D-->>H: Balls 41 to 44
+    H-->>F: Balls 41 to 44
+    S->>D: Commit ball 45
+    H->>D: Continue until the replay cursor reaches head
+    D-->>H: Ball 45
+    H-->>F: Ball 45, then ready at 45
+    S->>D: Commit ball 46
+    S->>H: Publish ball 46
+    H-->>F: Ball 46
+```
+
+A crash before a delivery commit leaves no visible ball. A crash after commit leaves the ball available for replay when clients reconnect. The on-host socket registry and rate-limit counters are ephemeral. A process restart therefore drops active sockets and resets in-progress rate windows, while persisted matches, picks, chat, and sessions survive.
+
+## AI and trust boundaries
+
+The provider selects from server-supplied text or enum values. It receives a minimal fact set for commentary and can only select a line consistent with that delivery. Model output cannot change the scoring state. The simulator commits and publishes the ball with local commentary first. A valid selection can update the stored line and emit a supplementary commentary event.
+
+Ask the match classifies supported intents and reads the current match state to calculate the answer. The server supplies all numbers and refuses unsupported questions. The same approach gives innings recaps three verified facts. The chat route applies a per-user rolling limit and local checks before sending the message to the provider. Configured moderation must return a recognized allow verdict before a message is stored or broadcast. In credential-free mode, moderation uses local rules, which cover fewer forms of abuse.
+
+Signup enforces the fan role. Server-side session lookup enforces admin access for simulation. Passwords are salted and hashed with scrypt. The database stores a digest of each bearer token. Browser inputs and model outputs are untrusted. The feed WebSocket is read-only. Database writes use bound SQL parameters, and provider keys come from process environment variables.
+
+## Optional Redis gateways
+
+Keep one origin running the simulator, HTTP API, and SQLite. The origin publishes committed deliveries and supplementary events to a Redis channel. Launch multiple gateway processes with the same Redis channel and origin URL. Route public `/ws` upgrades to the gateways and route all other paths to the origin. Gateway `/health` reports whether it can reach and reconcile with the writer.
+
+```mermaid
+flowchart LR
+    Browser["Fan"] <-->|"HTTPS and WebSocket"| LB["TLS load balancer"]
+    LB -->|"HTTP"| Writer["API and simulator"]
+    LB <-->|"WebSocket"| GatewayA["Gateway A"]
+    LB <-->|"WebSocket"| GatewayB["Gateway B"]
+    Writer --- DB[("SQLite WAL")]
+    Writer -->|"Committed events"| Redis[("Redis Pub/Sub")]
+    Redis --> GatewayA
+    Redis --> GatewayB
+    GatewayA -->|"Head and bounded replay"| Writer
+    GatewayB -->|"Head and bounded replay"| Writer
+```
+
+A gateway advances its in-memory head only for the next contiguous sequence. It reads the writer's head every 500 ms and fills gaps in pages of up to 128 balls through the public read API. A 512-ball hot cache and coalesced identical replay reads reduce load on the writer. If Redis disconnects, gateways can continue to recover deliveries over HTTP. Chat, commentary, summary, and leaderboard pushes can be missed during a Redis interruption. Clients can recover the persisted values from the corresponding REST reads. [Redis Pub/Sub delivery semantics](https://redis.io/docs/latest/develop/pubsub/#delivery-semantics).
+
+The writer remains a single point of failure for mutations and the authoritative history. Keep Redis and the origin's upstream listener on a private network, use authenticated Redis and TLS for cross-network links, and expose public routes through the load balancer. The origin endpoints used by gateways contain public score data. Authenticated client mutations continue to require bearer tokens at the origin.
+
+## Scaling to 100,000 connected fans
+
+The first bottleneck for a popular match is the single gateway's socket working set and burst of writes per delivery. For an illustrative 1–2 KB ball event at one ball every three seconds, 100,000 sockets need about 33–67 MB/s of average outbound application payload and a synchronized burst at each delivery. TLS and reconnecting viewers add load. Public chat has a larger worst-case fan-out than the ball feed because each message is a separate event delivered to every fan. Cap aggregate chat delivery per match or split the crowd into rooms before exposing that stream to a stadium-sized audience. A restart also concentrates replay and reconnect traffic onto the one gateway. Benchmarks on the local 50-client test cannot predict those limits.
+
+Beyond the implemented gateway mode, a highly available multi-region design needs a managed relational store and durable publication.
+
+1. Move durable data to managed Postgres. Assign each match one active producer through a transaction lock or a fenced lease. In the transaction, update match state, insert the ball, settle picks, and insert an outbox event keyed by `(match_id, seq)`.
+2. A relay publishes committed events in per-match order to Redis Pub/Sub. Split WebSocket connections across at least two stateless gateways behind a load balancer. Each gateway subscribes to topics for the matches it serves and sends each serialized frame to its local sockets.
+3. Treat Redis notifications as transient. The gateway subscribes before reading the replay watermark, queues events while replaying from Postgres, and reconciles duplicate or missing sequences before switching to live. A periodic watermark check repairs a missing final event even if no later event exposes the gap.
+4. Move the limiter to Redis with atomic sliding-window updates. Keep user identity and prediction uniqueness in Postgres. Materialize leaderboard aggregates on settlement so each delivery does not trigger a repeated scan. Partition stored ball history by match and archive closed partitions behind the replay reader.
+5. Add connection-aware autoscaling, replay admission limits, randomized reconnect delays, and bounded per-socket buffers. Serve web assets and immutable history from a CDN. Separate AI work into bounded queues and deduplicate by event ID so provider congestion cannot slow delivery.
+
+Use two gateways as the baseline before increasing replica counts. Connect clients through both, restart one gateway, interrupt Redis, and confirm that every client resumes from the durable cursor with no sequence gaps. Measure p95 and p99 delivery lag, reconnect time, open sockets, outbound bytes, event-loop lag, storage bytes and write latency. Use those measurements to set capacity and alert thresholds.
+
+## Deployment trade-offs
+
+The single-process build keeps transactions and replay simple and lets a new developer run the whole stack with Node and a writable directory. It is a single failure domain. Render's attached disk preserves state across restarts and limits the service to one instance, which causes a short connection interruption during a deploy. Keep backups of SQLite using its backup mechanism or a consistent snapshot. Monitor disk use because the continuously looping demo grows the delivery history. [Render persistent disks](https://render.com/docs/disks).
+
+The outbox and gateway design adds infrastructure, monitoring and cross-service failure modes. It separates connection capacity from match processing and permits instance replacement while the durable sequence remains authoritative.

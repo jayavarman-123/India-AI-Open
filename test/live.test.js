@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
+import test from 'node:test';
+import WebSocket from 'ws';
+
+const liveUrl = process.env.KRIKBUZZ_LIVE_URL;
+
+function subscribe(t, url, since) {
+  const socketUrl = new URL('/ws', url);
+  socketUrl.protocol = socketUrl.protocol === 'https:' ? 'wss:' : 'ws:';
+  socketUrl.search = new URLSearchParams({ matchId: 'demo', since });
+  const socket = new WebSocket(socketUrl);
+  const client = { socket, balls: new Map(), readyAt: null, error: null };
+  t.after(() => socket.terminate());
+  socket.on('error', error => { client.error = error; });
+  socket.on('message', raw => {
+    let event;
+    try {
+      event = JSON.parse(raw);
+    } catch (error) {
+      client.error = error;
+      return;
+    }
+    if (event.type === 'ready') client.readyAt = event.seq;
+    if (event.type === 'ball') {
+      const previous = [...client.balls.keys()].at(-1) ?? since;
+      if (event.seq !== previous + 1) client.error = new Error('Out-of-order ball ' + event.seq + ' after ' + previous);
+      client.balls.set(event.seq, { ...event, arrival: Date.now() });
+    }
+  });
+  return client;
+}
+
+async function waitFor(clients, condition) {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const failed = clients.find(client => client.error);
+    if (failed) throw failed.error;
+    if (condition()) return;
+    await delay(25);
+  }
+  assert.fail('Live WebSocket activity did not arrive within 10 seconds');
+}
+
+test('public deployment serves anonymous traffic and fans out to 50 sockets', {
+  skip: !liveUrl && 'Set KRIKBUZZ_LIVE_URL to run this deployment smoke test',
+  timeout: 30_000,
+}, async t => {
+  const http = path => fetch(new URL(path, liveUrl), { signal: AbortSignal.timeout(15_000) });
+  const health = await http('/api/health');
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: 'ok' });
+  const page = await http('/');
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /<title>[^<]*Krikbuzz/i);
+  const found = await (await http('/api/matches')).json();
+  const match = found.matches.find(entry => entry.id === 'demo');
+  assert.ok(match);
+  const since = match.latestBall?.seq ?? 0;
+  const fans = Array.from({ length: 50 }, () => subscribe(t, liveUrl, since));
+  await waitFor(fans, () => fans.every(client => client.readyAt !== null));
+  const first = Math.max(...fans.map(client => client.readyAt)) + 1;
+  await waitFor(fans, () => fans.every(client => client.balls.has(first + 2)));
+  const latencies = fans.flatMap(client => [first, first + 1, first + 2].map(seq => {
+    const ball = client.balls.get(seq);
+    return ball.arrival - Date.parse(ball.at);
+  }));
+  assert.ok(latencies.every(Number.isFinite));
+  const worst = Math.max(...latencies);
+  t.diagnostic('50 anonymous clients × 3 deliveries. Worst end-to-end latency ' + worst + ' ms using the client and server clocks.');
+  assert.ok(worst < 1000, 'Maximum end-to-end latency must stay below 1000 ms');
+  const disconnected = fans.pop();
+  disconnected.socket.terminate();
+  const last = [...disconnected.balls.keys()].at(-1);
+  await waitFor(fans, () => fans.every(client => client.balls.has(last + 2)));
+  const resumed = subscribe(t, liveUrl, last);
+  await waitFor([resumed], () => resumed.readyAt !== null);
+  assert.ok(resumed.balls.has(last + 1));
+  assert.ok(resumed.balls.has(last + 2));
+  const history = await http('/api/matches/demo/balls?since=' + last);
+  assert.equal(history.status, 200);
+  assert.deepEqual((await history.json()).balls.slice(0, 2).map(ball => ball.seq), [last + 1, last + 2]);
+});

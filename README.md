@@ -1,0 +1,117 @@
+# Krikbuzz Live
+
+Krikbuzz Live is a mobile-first cricket match centre. Follow the live India–Australia demo, predict the next over, chat with fans, and ask questions about the recorded match. The demo plays two innings of up to three overs and starts a new game under the same `demo` match ID. A fresh delivery arrives every 2.6 seconds.
+
+## Run locally
+
+Use Node.js 24 and npm. The checked-in Node version is in [`.node-version`](.node-version).
+
+```sh
+npm ci
+npm start
+```
+
+Open [http://localhost:3000](http://localhost:3000). To configure optional admin, fan, or AI settings, copy [`.env.example`](.env.example) to `.env` and fill in the relevant values before startup. Use `cp .env.example .env` in Bash or `Copy-Item .env.example .env` in PowerShell. The server creates the SQLite database under `data/` on first run.
+
+### Test logins
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Fan | Sign up in the app or set `FAN_EMAIL`, for example `fan@example.test` | Choose a password of at least 10 characters at signup or set a seed `FAN_PASSWORD` of at least 12 characters |
+| Admin | Set `ADMIN_EMAIL`, for example `admin@example.test` | Set a unique `ADMIN_PASSWORD` of at least 12 characters |
+
+Public signup creates a fan account. Startup provisions configured test accounts on first use. Changing a seed password in the environment does not overwrite the existing account. Keep deployment credentials and provider keys in the hosting service's environment settings.
+
+## API contract
+
+The public feed can be read without an account. Send `Authorization: Bearer <token>` with predictions, chat posts, and admin simulation. Over numbers are one-based. Innings numbers and ball sequence numbers keep increasing as the demo loops.
+
+| Method | Route | Request or cursor | Response |
+| --- | --- | --- | --- |
+| GET | `/api/health` | | `{"status":"ok"}` |
+| POST | `/api/auth/signup` | `{email,password,name}` | `{token,user}` |
+| POST | `/api/auth/login` | `{email,password}` | `{token,user}` |
+| GET | `/api/matches` | | `{matches}` with the latest score, prediction window and innings summary |
+| GET | `/api/matches/:id/balls?since=<seq>` | Exclusive cursor | `{balls}`, in sequence order |
+| WebSocket | `/ws?matchId=<id>&since=<seq>` | Exclusive cursor | Replay and live `{"type":"ball","seq":…}` messages plus supplementary events |
+| POST | `/api/matches/:id/predictions` | `{innings,over,bucket}` | `{prediction}` |
+| GET | `/api/matches/:id/leaderboard` | | `{leaderboard}` |
+| POST | `/api/matches/:id/chat` | `{text}` | `{message}` or HTTP 422 for abuse |
+| POST | `/api/matches/:id/ask` | `{question}` | `{answer}` |
+| POST | `/api/matches/:id/simulate` | Admin bearer token | `{ball}` after recording and broadcasting the delivery |
+
+The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 10 points, an adjacent bucket earns 3, and the remaining bucket earns 0. The first delivery of the predicted over closes the window, including a wide or no-ball. If an innings concludes before a predicted over begins, the pick is marked void.
+
+## Features
+
+| Feature | Status |
+| --- | --- |
+| Live score, legal overs, run rate, ball commentary, and reconnect replay | Implemented |
+| Signup, login, persisted sessions, and admin-only simulator | Implemented |
+| Next-over predictions, over settlement, and live leaderboard | Implemented |
+| Live chat and a rolling limit of five submissions per 10 seconds | Implemented |
+| AI-assisted chat moderation, grounded Ask, delivery commentary, and three-highlight innings summaries | Enable with `AI_API_KEY` and `AI_MODEL`. Local rules and templates cover supported cases without a provider. |
+| Two-instance Redis fan-out | Optional gateway mode. The default deployment runs one node. |
+| Offline scorecard | PWA caches the application shell and latest synced scorecard. |
+| Wicket push notifications and voice Ask | Pending |
+
+## AI usage log
+
+The server accepts an OpenAI-compatible chat-completions provider. Set `AI_BASE_URL` to the provider's API root and `AI_MODEL` to a chat model available on your account. The default API root is Groq. Requests have a 2.2-second timeout and share a maximum of eight in-flight model calls. Provider credentials stay on the server.
+
+| Use | Data sent to the provider | How the model output is used |
+| --- | --- | --- |
+| Delivery commentary | Batter, outcome, runs, legality, and two eligible lines | Selects one of the two facts-only lines. The delivery and local line publish immediately. |
+| Ask the match | The question as entered when local intent matching needs help | Classifies a supported intent. Match records supply the names, values, and final phrasing. |
+| Fan chat | The submitted message, after local screening | Returns `allow` or `block`. A verdict other than these two cannot approve a message. |
+| Innings summary | Three computed highlights | Chooses which highlight leads. All three come from the innings scorecard. |
+
+Development used OpenAI Codex for implementation, documentation, and test authoring. Runtime provider configuration is independent of the coding assistant. Use the model provider's dashboard for production usage and billing.
+
+## Verify
+
+```sh
+npm test
+```
+
+The tests cover cricket scoring, API contracts, reconnect ordering and a local 50-client WebSocket fan-out check. One local run observed a 10.1 ms maximum across 50 clients and three deliveries. Run the same public smoke check against a deployed URL from the evaluation region.
+
+```sh
+KRIKBUZZ_LIVE_URL=https://your-service.onrender.com node --test test/live.test.js
+```
+
+In PowerShell, set `$env:KRIKBUZZ_LIVE_URL = "https://your-service.onrender.com"` first, then run `node --test test/live.test.js`. The URL check opens 50 anonymous sockets.
+
+For a manual walkthrough, open the app in two browser windows. Confirm the same delivery appears in both, disconnect one window across several deliveries, then reconnect and look for the missing balls in its feed. Create a fan account, predict the offered over, and watch the leaderboard after that over settles. Send chat from one window, then use Ask with “Who is the top scorer?” and an unrelated question. For the offline scorecard, open the app online until a score arrives. Open the Scorecard tab, take the browser offline, and reload to see the last synced scorecard.
+
+## Run in Docker
+
+```sh
+docker build -t krikbuzz-live .
+docker run --rm -p 3000:3000 -v krikbuzz-data:/app/data krikbuzz-live
+```
+
+With a populated `.env` file, add `--env-file .env` before the image name. Keep `DATABASE_PATH` under `/app/data` so the named volume retains the database.
+
+## Run two Redis gateways
+
+Use the included Compose topology to start one match writer and two WebSocket gateways on a private Redis network.
+
+```sh
+docker compose up --build
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) through the included Nginx ingress. It sends HTTP requests to the writer and balances WebSockets across both gateways. The `match-data` volume retains the database. Test the gateways directly at `ws://localhost:3001/ws?matchId=demo&since=0` and `ws://localhost:3002/ws?matchId=demo&since=0`. Each gateway also serves `/health`.
+
+For separate processes, set `REDIS_URL` on the writer and both gateways. Set `MATCH_ORIGIN` to the writer's HTTP origin on each gateway, then run `npm run gateway` with a different `PORT` per process. Both gateways and the writer use the same `REDIS_CHANNEL`. The default channel is `krikbuzz:demo`. CI runs the Redis integration test with Redis 7. To run it locally, set `KRIKBUZZ_TEST_REDIS_URL` to a reachable Redis instance before running `npm test`. In one local run, two gateways served 25 clients each with a maximum of 5.9 ms, and replay covered dropped Pub/Sub messages and a gateway restart.
+
+For a production ingress, keep the public web app, REST routes, and `/ws` on one HTTPS hostname. Route WebSocket upgrades to the gateway pool and normal HTTP requests to the writer. Set `PUBLIC_ORIGIN` on each gateway to that HTTPS origin.
+
+## Deploy on Render
+
+1. Open [Render](https://dashboard.render.com/), create a Blueprint from the GitHub repository, and use the checked-in [`render.yaml`](render.yaml).
+2. Review the paid compute and disk in the plan before applying it. The service runs in Singapore and stores SQLite under the attached `/var/data` disk. Render terminates TLS and forwards HTTPS and WebSocket upgrades to the same Node service. [Blueprint reference](https://render.com/docs/blueprint-spec), [persistent disks](https://render.com/docs/disks), [WebSockets](https://render.com/docs/websocket).
+3. Set provider and seed-account variables in the service environment as needed. Set `PUBLIC_ORIGIN` to the assigned HTTPS origin if you want the app to restrict browser WebSocket origins.
+4. Open the assigned HTTPS URL in an incognito window. Check `/api/health`, verify that the delivery sequence advances, and test a reconnect before sharing the link.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, delivery ordering, and scale-out design.

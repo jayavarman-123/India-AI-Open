@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: 0.5c-512mb
+    region: singapore
+    buildCommand: npm ci && npm test
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: DATABASE_PATH
+        value: /var/data/krikbuzz.sqlite
+      - key: AI_BASE_URL
+        value: https://api.groq.com/openai/v1
+    disk:
+      name: match-data
+      mountPath: /var/data
+      sizeGB: 1
