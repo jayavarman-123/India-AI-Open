@@ -1,0 +1,19 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --test",
+    "gateway": "node --env-file-if-exists=.env src/gateway-server.js"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "redis": "^5.12.5",
+    "ws": "^8.19.0"
+  }
+}
