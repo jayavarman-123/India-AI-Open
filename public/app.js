@@ -1,3 +1,5 @@
+import { setupAlerts, setupVoice } from './engagement.js';
+
 const matchId = 'demo';
 const matchApi = '/api/matches/' + matchId;
 const $ = id => document.getElementById(id);
@@ -609,8 +611,10 @@ $('ask-form').addEventListener('submit', async event => {
   event.preventDefault();
   const question = $('question').value.trim();
   if (!question) return $('question').focus();
-  const button = event.currentTarget.querySelector('button');
+  const button = event.currentTarget.querySelector('button[type=submit]');
+  if (button.disabled) return;
   button.disabled = true;
+  notice($('voice-status'), '');
   for (const chip of document.querySelectorAll('[data-question]')) chip.disabled = true;
   notice($('answer'), 'Checking the recorded match data…');
   try {
@@ -700,5 +704,16 @@ window.addEventListener('offline', () => {
   socket?.close();
   setConnection('offline');
 });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+setupVoice({
+  button: $('voice-question'), input: $('question'),
+  status: (message, error) => notice($('voice-status'), message, error),
+  Recognition: window.SpeechRecognition ?? window.webkitSpeechRecognition,
+});
+const worker = 'serviceWorker' in navigator
+  ? navigator.serviceWorker.register('/service-worker.js').then(() => navigator.serviceWorker.ready).catch(() => null)
+  : null;
+setupAlerts({
+  button: $('wicket-toggle'), status: (message, error) => notice($('wicket-status'), message, error),
+  worker, api: options => api(matchApi + '/push', options), signedIn: () => Boolean(session), signIn,
+});
 void bootstrap();

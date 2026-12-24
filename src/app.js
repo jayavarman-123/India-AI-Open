@@ -6,6 +6,7 @@ import { createAI, localIntent, answerFromFacts } from './ai.js';
 import { createAuth, emailAddress, rateLimit, validPassword } from './auth.js';
 import { buckets, bucketFor, commentaryLines, delivery, maxOvers, predictionWindow, summaryLines, teams, topScorers } from './cricket.js';
 import { createHub, replayPageSize, sequence } from './hub.js';
+import { createPushService } from './push.js';
 import { openStore } from './store.js';
 
 const matchId = 'demo';
@@ -20,14 +21,16 @@ const inputText = (value, max) => {
 
 export async function createMatchServer({
   databasePath = ':memory:', intervalMs = 2600, autoSimulate = true, random = Math.random,
-  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay,
+  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig,
 } = {}) {
   const store = openStore(databasePath);
   const { db, sql, transaction, readBall } = store;
   const auth = createAuth(store);
   const ai = createAI({ baseUrl: 'https://api.groq.com/openai/v1', ...aiConfig });
 
+  let push;
   try {
+    push = createPushService(store, pushConfig);
     for (const [role, config, name] of [['admin', admin, 'Demo Admin'], ['fan', fan, 'Demo Fan']]) {
       if (!config) continue;
       const email = emailAddress(config.email);
@@ -48,6 +51,7 @@ export async function createMatchServer({
   const chatLimit = rateLimit(5, 10_000);
   const askLimit = rateLimit(15, 60_000);
   const predictLimit = rateLimit(30, 60_000);
+  const pushLimit = rateLimit(15, 60_000);
   const simulateLimit = rateLimit(10, 10_000);
 
   const readAfter = (since, through) => sql(`
@@ -144,6 +148,7 @@ export async function createMatchServer({
     latest = ball;
     lastTick = Date.now();
     broadcast(ball);
+    push.publish(ball);
     if (settled) broadcast({ type: 'leaderboard', leaderboard: leaderboard() });
     if (highlights) broadcast({
       type: 'summary', summary: { innings: ball.innings, highlights, source: commentarySource },
@@ -261,6 +266,22 @@ export async function createMatchServer({
     stream.pipe(res);
   });
 
+  matches.get('/push', (_req, res) => res.json({ publicKey: push.publicKey }));
+  matches.post('/push', authenticate, (req, res) => {
+    if (limit(req, res, pushLimit, req.user.id)) return;
+    const result = push.subscribe(req.user.id, req.body);
+    if (result === 'unavailable') return fail(res, 503, 'Wicket alerts are unavailable.');
+    if (result === 'invalid') return fail(res, 400, 'This browser did not supply a supported push subscription.');
+    if (result === 'conflict') return fail(res, 409, 'Turn off this browser’s existing alerts before enabling them for this account.');
+    if (result === 'capacity') return fail(res, 409, 'The wicket alert subscription limit has been reached.');
+    res.status(204).end();
+  });
+  matches.delete('/push', (req, res) => {
+    if (limit(req, res, pushLimit)) return;
+    if (!push.unsubscribe(req.body)) return fail(res, 400, 'Invalid push subscription.');
+    res.status(204).end();
+  });
+
   matches.get('/leaderboard', (_req, res) => res.json({ leaderboard: leaderboard() }));
   matches.get('/predictions', authenticate, (req, res) => {
     const rows = sql(`
@@ -336,9 +357,10 @@ export async function createMatchServer({
 
   const maintenance = setInterval(() => {
     const now = Date.now();
-    for (const limiter of [authLimit, chatLimit, askLimit, predictLimit, simulateLimit]) limiter.clean(now);
+    for (const limiter of [authLimit, chatLimit, askLimit, predictLimit, pushLimit, simulateLimit]) limiter.clean(now);
     try {
       auth.clean(now);
+      push.expire(now);
     } catch (error) {
       report('session_cleanup_failed', error);
     }
@@ -366,6 +388,7 @@ export async function createMatchServer({
       clearInterval(timer);
       clearInterval(maintenance);
       hub.stop();
+    push.stop();
       if (server.listening) {
         const closed = new Promise(resolve => server.close(resolve));
         const deadline = setTimeout(() => server.closeAllConnections(), 4000);

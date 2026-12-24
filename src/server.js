@@ -14,6 +14,7 @@ const config = {
   databasePath: env.DATABASE_PATH || './data/krikbuzz.sqlite',
   admin: credentials('ADMIN'), fan: credentials('FAN'), publicOrigin: env.PUBLIC_ORIGIN,
   trustProxy: env.TRUST_PROXY_HOPS ? Number(env.TRUST_PROXY_HOPS) : false,
+  push: { publicKey: env.PUSH_PUBLIC_KEY, privateKey: env.PUSH_PRIVATE_KEY, subject: env.PUSH_SUBJECT },
   ai: {
     key: env.AI_API_KEY, model: env.AI_MODEL,
     baseUrl: env.AI_BASE_URL || 'https://api.groq.com/openai/v1',

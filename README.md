@@ -53,7 +53,22 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | AI-assisted chat moderation, grounded Ask, delivery commentary, and three-highlight innings summaries | Enable with `AI_API_KEY` and `AI_MODEL`. Local rules and templates cover supported cases without a provider. |
 | Two-instance Redis fan-out | Optional gateway mode. The default deployment runs one node. |
 | Offline scorecard | PWA caches the application shell and latest synced scorecard. |
-| Wicket push notifications and voice Ask | Pending |
+| Wicket push notifications | Opt-in per device after configuring VAPID. Requires a compatible browser. |
+| Voice Ask | Dictates into the existing question field in browsers with speech recognition. Review and send the text to Ask. |
+
+## Wicket alerts and voice input
+
+Generate a VAPID key pair locally with the installed dependency.
+
+```sh
+npx web-push generate-vapid-keys --json
+```
+
+Set `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` and `PUSH_SUBJECT` in the server environment. Use a real contact URI such as `mailto:alerts@example.com` for the subject. Keep the private key out of Git and retain the same key pair across restarts. Use HTTPS on a hosted instance. Localhost also supports service-worker testing.
+
+Sign in and choose **Enable wicket alerts** below the scoreboard. Allow notifications when prompted. A committed wicket can appear as a browser notification while the tab is closed. **Turn off wicket alerts** removes the device subscription. Delivery depends on your browser and push service. On iOS, use a supported Home Screen web app. [Browser push setup](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe), [Web Push on iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
+
+In a browser that supports speech recognition, choose **Voice** in Ask the Match, speak, and review the text before sending. Your browser may use its own speech service. Krikbuzz receives the question text when you send it. [Speech recognition behavior](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition).
 
 ## AI usage log
 
@@ -74,7 +89,7 @@ Development used OpenAI Codex for implementation, documentation, and test author
 npm test
 ```
 
-The tests cover cricket scoring, API contracts, reconnect ordering and a local 50-client WebSocket fan-out check. One local run observed a 10.1 ms maximum across 50 clients and three deliveries. Run the same public smoke check against a deployed URL from the evaluation region.
+The tests cover cricket scoring, API contracts, reconnect ordering, a local 50-client WebSocket fan-out check, persistent wicket subscriptions, and reviewable voice input. The push test builds an encrypted request with the real Web Push library and substitutes the external transport. One local run observed a 10.1 ms maximum across 50 clients and three deliveries. Run the same public smoke check against a deployed URL from the evaluation region.
 
 ```sh
 KRIKBUZZ_LIVE_URL=https://your-service.onrender.com node --test test/live.test.js

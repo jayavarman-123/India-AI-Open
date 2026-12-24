@@ -31,7 +31,8 @@ flowchart LR
 | `src/gateway.js` and `src/redis.js` | Optional Redis relay and WebSocket gateways with bounded HTTP replay from the writer |
 | `src/auth.js` | Password hashing, opaque sessions and request rate limits |
 | `src/ai.js` | Provider adapter, local fallback and facts-only answer rendering |
-| `public/` | Match centre, browser client and offline scorecard service worker |
+| `src/push.js` | Per-device subscription validation and bounded wicket notification delivery |
+| `public/` | Match centre, browser client, offline scorecard, push notifications and speech input |
 | `test/` | Scoring, API, persistence and WebSocket checks |
 
 ## Data model
@@ -43,6 +44,7 @@ flowchart LR
 | `balls` | `(match_id, seq)` primary key, innings, over, runs, full event and post-delivery score, commentary, commentary source. Secondary index covers over settlement. |
 | `predictions` | `(match_id, innings, over, user_id)` primary key. Bucket, points and voided state stored per entry. Unsettled or voided points are null. |
 | `chat` | Message ID, match ID, user ID, text and timestamp |
+| `push_subscriptions` | Endpoint, owning user, browser-provided encryption keys, VAPID public key identifier and optional expiry |
 | `innings_summaries` | `(match_id, innings)` primary key, three highlights and generation source |
 
 The full score snapshot in each ball makes both a fresh boot and a reconnect independent of preceding calculations by the browser. It costs additional disk per ball. Match `demo` never reuses a sequence number or an innings number. Legal balls advance the overs clock, while wides and no-balls contribute to total runs and the prediction bucket. A chase ends when the target is reached. If an innings ends mid-over, the runs already recorded settle that over.
@@ -85,6 +87,12 @@ The provider selects from server-supplied text or enum values. It receives a min
 Ask the match classifies supported intents and reads the current match state to calculate the answer. The server supplies all numbers and refuses unsupported questions. The same approach gives innings recaps three verified facts. The chat route applies a per-user rolling limit and local checks before sending the message to the provider. Configured moderation must return a recognized allow verdict before a message is stored or broadcast. In credential-free mode, moderation uses local rules, which cover fewer forms of abuse.
 
 Signup enforces the fan role. Server-side session lookup enforces admin access for simulation. Passwords are salted and hashed with scrypt. The database stores a digest of each bearer token. Browser inputs and model outputs are untrusted. The feed WebSocket is read-only. Database writes use bound SQL parameters, and provider keys come from process environment variables.
+
+## Device wicket alerts
+
+A signed-in fan registers their device after granting notification permission. Registration accepts validated keys and HTTPS endpoints on supported browser push provider hosts. An authenticated fan can register up to five devices and the demo supports up to 1,000 active subscriptions. A device can opt out with proof of its subscription secret even after sign-out.
+
+The writer commits and broadcasts the ball before scheduling a wicket alert. Redis gateways relay the ball without sending notifications. The writer sends encrypted requests in batches of up to 16, drops stale work after 45 seconds, and keeps at most the newest pending wicket while a batch drains. Provider responses of 404 or 410 remove invalid subscriptions. Subscription consent survives restarts. In-flight notifications are best effort and are never replayed from historical balls. For larger audiences, use an outbox and a dedicated worker pool with per-provider limits.
 
 ## Optional Redis gateways
 

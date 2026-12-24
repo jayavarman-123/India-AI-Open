@@ -1,5 +1,5 @@
-const version = 'krikbuzz-shell-v1';
-const shell = ['/', '/styles.css', '/app.js', '/stadium.jpg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+const version = 'krikbuzz-shell-v2';
+const shell = ['/', '/styles.css', '/app.js', '/engagement.js', '/stadium.jpg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(shell)).then(() => self.skipWaiting()));
@@ -26,5 +26,32 @@ self.addEventListener('fetch', event => {
     } catch {
       return await cache.match(key) ?? Response.error();
     }
+  })());
+});
+
+self.addEventListener('push', event => {
+  let message;
+  try {
+    message = event.data?.json();
+  } catch {
+    return;
+  }
+  if (message?.type !== 'wicket' || !Number.isSafeInteger(message.seq) ||
+      typeof message.title !== 'string' || typeof message.body !== 'string') return;
+  event.waitUntil(self.registration.showNotification(message.title, {
+    body: message.body, icon: '/icon-192.png', tag: 'wicket-' + message.seq,
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const match = windows.find(client => {
+      const url = new URL(client.url);
+      return url.origin === self.location.origin && url.pathname === '/';
+    });
+    if (match) return match.focus();
+    return self.clients.openWindow('/#match');
   })());
 });

@@ -34,6 +34,12 @@ export function openStore(path) {
       text TEXT NOT NULL, at TEXT NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS chat_by_match ON chat(match_id, id);
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT NOT NULL UNIQUE,
+      user_id TEXT NOT NULL REFERENCES users(id), auth TEXT NOT NULL, p256dh TEXT NOT NULL,
+      vapid_key TEXT NOT NULL, expires INTEGER
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS push_subscriptions_by_key ON push_subscriptions(vapid_key, user_id);
     CREATE TABLE IF NOT EXISTS innings_summaries (
       match_id TEXT NOT NULL, innings INTEGER NOT NULL, highlights TEXT NOT NULL, source TEXT NOT NULL,
       PRIMARY KEY(match_id, innings)

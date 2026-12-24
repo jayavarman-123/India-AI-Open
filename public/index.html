@@ -69,6 +69,10 @@
         </div>
       </div>
     </section>
+    <div class="wicket-alerts">
+      <button class="button button-quiet" id="wicket-toggle" type="button" aria-pressed="false" hidden>Enable wicket alerts</button>
+      <p class="feedback" id="wicket-status" role="status" hidden></p>
+    </div>
 
     <div class="main-grid">
       <div class="primary-stack">
@@ -133,8 +137,10 @@
           <form class="entry-form" id="ask-form">
             <label class="sr-only" for="question">Ask a match question</label>
             <input id="question" name="question" maxlength="300" placeholder="Ask a match question…" required>
+            <button class="button button-quiet voice-button" type="button" id="voice-question" aria-label="Dictate question" aria-pressed="false" title="Microphone audio may be processed by your browser’s speech service" hidden>Voice</button>
             <button class="button square button-violet" type="submit" aria-label="Ask question">↑</button>
           </form>
+          <p class="feedback" id="voice-status" role="status" hidden></p>
           <div id="answer" class="answer" aria-live="polite" hidden></div>
         </section>
         <section class="card activity fan-chat" id="fan-chat" aria-labelledby="fan-chat-title">

@@ -165,6 +165,9 @@ legend { padding: 0; margin-bottom: 8px; color: var(--muted); font-size: .77rem;
 .chip { border: 1px solid var(--border); border-radius: 7px; background: var(--raised); color: #ddd6fb; font-size: .72rem; padding: 6px 9px; min-height: 33px; }
 .chip:not(:disabled):hover { border-color: #7e72a3; }
 .suggested-questions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.wicket-alerts:has(> :not([hidden])) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 9px; }
+.wicket-alerts .feedback { margin: 0; }
+.voice-button[aria-pressed="true"] { color: var(--mint); border-color: var(--mint); }
 .entry-form { display: flex; align-items: center; gap: 6px; }
 input:not([type="radio"]) { width: 100%; min-width: 0; color: var(--ink); background: #0d1422; border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px; min-height: 42px; font-size: .8rem; }
 input::placeholder { color: #929fb6; }
