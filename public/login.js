@@ -52,9 +52,13 @@ function showMode(nextMode) {
   fields.name.required = signup;
   fields.password.minLength = signup ? 10 : 0;
   fields.password.autocomplete = signup ? 'new-password' : 'current-password';
-  $('account-title').textContent = verifying ? 'Check your inbox.' : signup ? 'Join Krikbuzz Live.' : 'Welcome back.';
-  $('account-description').textContent = verifying ? 'Enter the six-digit code for ' + pending.user.email + '.'
+  $('account-title').textContent = verifying
+    ? (options.localMailbox ? 'Check the test mailbox.' : 'Check your inbox.')
+    : signup ? 'Join Krikbuzz Live.' : 'Welcome back.';
+  $('account-description').textContent = verifying
+    ? 'Enter the six-digit code for ' + pending.user.email + '.'
     : signup ? 'Create an account to start predicting and chatting.' : 'Sign in to make predictions and join fan chat.';
+  $('local-mode-note').hidden = !options.localMailbox || verifying;
   $('credentials-submit').textContent = signup ? 'Create account' : 'Sign in';
   $('email-divider').hidden = verifying;
   $('social-options').hidden = verifying;
@@ -90,6 +94,11 @@ async function sendCode() {
     $('verify-form').elements.code.focus();
   } catch (error) {
     if (pending?.token !== token) return;
+    if (error.status === 401) {
+      resetVerification();
+      notice('Your verification session expired. Sign in again to get a code.', true);
+      return;
+    }
     resendUntil = Date.now() + (error.retryAfter ?? 0) * 1000;
     notice(error.message || 'The verification service is unavailable.', true);
   } finally {
@@ -149,21 +158,31 @@ $('verify-form').addEventListener('submit', async event => {
     const result = await request('email/verify', { token, body: { code: form.elements.code.value.trim() } });
     if (pending?.token === token) await complete(result);
   } catch (error) {
-    if (pending?.token === token) notice(error.message || 'Unable to verify the code.', true);
+    if (pending?.token !== token) return;
+    if (error.status === 401) {
+      resetVerification();
+      notice('Your verification session expired. Sign in again to get a code.', true);
+    } else {
+      notice(error.message || 'Unable to verify the code.', true);
+    }
   } finally {
     submit.disabled = false;
   }
 });
 $('resend').addEventListener('click', () => { void sendCode(); });
-$('restart').addEventListener('click', () => {
-  const token = pending?.token;
-  if (token) void fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+function resetVerification() {
   pending = undefined;
   sessionStorage.removeItem(pendingKey);
   resendUntil = 0;
   updateResend();
   showMode('login');
   $('credentials').elements.email.focus();
+}
+
+$('restart').addEventListener('click', () => {
+  const token = pending?.token;
+  if (token) void fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+  resetVerification();
 });
 
 async function initialize() {

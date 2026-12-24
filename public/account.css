@@ -19,6 +19,7 @@
 .account-description, .provider-note { color: #afbdd0; overflow-wrap: anywhere; }
 .account-description { margin-bottom: 22px; font-size: .98rem; }
 .provider-note { margin-top: 7px; font-size: .74rem; }
+.local-mode-note { margin: 0 0 9px; }
 .account-social { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .login-provider { display: flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; background: #182234; color: #eaf2fb; border: 1px solid #354762; border-radius: 10px; font-size: .88rem; font-weight: 720; }
 .login-provider[href]:hover { background: #23334a; border-color: #6b879c; }

@@ -36,6 +36,7 @@
       </div>
       <p class="provider-note" id="provider-note" hidden></p>
       <div class="account-divider" id="email-divider"><span>or continue with email</span></div>
+      <p class="provider-note local-mode-note" id="local-mode-note" hidden>This local preview saves verification codes to a test mailbox.</p>
       <form id="credentials" class="account-form" method="post" action="/api/auth/login">
         <label id="name-field" hidden>Display name<input name="name" maxlength="40" autocomplete="nickname" placeholder="Your name"></label>
         <label>Email address<input name="email" type="email" autocomplete="username" maxlength="254" required placeholder="you@example.com"></label>
@@ -54,7 +55,7 @@
           <button class="text-button" type="button" id="resend">Send another code</button>
           <button class="text-button" type="button" id="restart">Use a different account</button>
         </div>
-        <p class="provider-note" id="mailbox-note" hidden>Local preview. The code is saved in <code>data/email-preview.jsonl</code>.</p>
+        <p class="provider-note" id="mailbox-note" hidden>Open <code>data/email-preview.jsonl</code> in the project and use the latest code for your test email. Each code expires after 10 minutes.</p>
       </form>
       <p class="account-feedback" id="account-feedback" role="status" hidden></p>
       <p class="account-switch" id="account-switch"><span id="switch-label">New to Krikbuzz?</span> <button class="text-button" type="button" id="switch-mode">Create an account</button></p>
