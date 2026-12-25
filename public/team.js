@@ -1,6 +1,7 @@
 import { $, dateLabel, element, formatNames, getReference, option, sourceLink } from './reference-ui.js';
 
 const code = location.pathname.split('/').filter(Boolean).at(-1);
+const nationalFlags = { IND: '/flag-india.svg', AUS: '/flag-australia.svg' };
 let team;
 
 function fact(label, value) {
@@ -61,7 +62,11 @@ function renderSquad() {
 
 function render() {
   document.title = team.name + ' squad · Krikbuzz Live';
-  $('profile-flag').textContent = team.flag;
+  const flag = $('profile-flag');
+  if (Object.hasOwn(nationalFlags, team.code)) {
+    flag.src = nationalFlags[team.code];
+    flag.hidden = false;
+  }
   $('profile-name').textContent = team.name;
   $('team-rank-date').textContent = 'ICC men’s team rankings';
   $('team-ranks').replaceChildren(...team.ranks.map(row => {

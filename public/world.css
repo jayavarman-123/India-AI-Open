@@ -9,7 +9,7 @@
 .reference-hero h1 { margin: 5px 0 8px; color: #f3fff9; font-size: clamp(2rem, 6vw, 4rem); letter-spacing: -.06em; line-height: 1.08; }
 .reference-hero p:last-child { color: #c0d7d9; max-width: 58ch; font-size: .89rem; }
 .team-hero { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 13px; }
-.profile-flag { font-size: .63em; margin-right: .35em; vertical-align: .11em; }
+.profile-flag { width: clamp(34px, 7vw, 58px); height: auto; margin-inline-end: .3em; vertical-align: .11em; border: 1px solid #ffffff5c; }
 .reference-status { color: #aebdd2; font-size: .86rem; margin: 15px 0 8px; }
 .reference-section { margin-top: 19px; }
 .reference-section > h2 { margin-bottom: 9px; }

@@ -93,9 +93,7 @@ h1 span { color: #8793ae; font-weight: 600; }
 .team-name { display: none; font-size: .72rem; font-weight: 550; letter-spacing: 0; margin-inline-start: 6px; }
 .score { font-feature-settings: 'tnum'; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: clamp(1.85rem, 7vw, 3.8rem); font-weight: 800; line-height: 1.08; letter-spacing: -.065em; padding-block: 2px 4px; }
 .overs { color: #c2cde0; font-size: .68rem; white-space: nowrap; }
-.flag { flex: 0 0 clamp(23px, 7vw, 47px); aspect-ratio: 1; border: 1px solid #ffffff5c; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 3px 12px #04080f89; }
-.flag-ind { background: radial-gradient(circle, #f8faff 3%, #173579 4% 13%, transparent 14%), linear-gradient(#ff9e59 0 33.3%, #f7f9fd 33.3% 66.7%, #208851 66.7%); }
-.flag-aus { background: radial-gradient(circle at 80% 24%, white 0 3%, transparent 4%), radial-gradient(circle at 78% 72%, white 0 4%, transparent 5%), radial-gradient(circle at 56% 57%, white 0 3%, transparent 4%), linear-gradient(145deg, #3b53a3, #1a2964 70%); color: white; font-size: clamp(.75rem, 2.7vw, 1.4rem); }
+.flag { flex: none; width: clamp(23px, 7vw, 47px); height: auto; border: 1px solid #ffffff5c; box-shadow: 0 3px 12px #04080f89; }
 .score-middle { display: grid; justify-items: center; gap: 7px; color: #b8c4dc; font-size: .64rem; }
 .score-middle span { width: 1px; height: 13px; background: #cbdafd43; }
 .hero-bottom { border-top: 1px solid #b5c6ef25; background: #0b1725aa; align-items: start; flex-wrap: wrap; column-gap: 16px; }
