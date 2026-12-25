@@ -57,7 +57,7 @@ test('public deployment serves anonymous traffic and fans out to 50 sockets', {
   assert.deepEqual(await health.json(), { status: 'ok' });
   const page = await http('/');
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /href="\/demo"[^>]*>Live demo</i);
+  assert.match(await page.text(), /href="\/demo"[^>]*>Live<\/a>/);
   const demo = await http('/demo');
   assert.equal(demo.status, 200);
   assert.match(await demo.text(), /<title>[^<]*Krikbuzz/i);

@@ -126,7 +126,7 @@ test('asynchronous feed publishes real matches, preserves the demo API, and expo
   const home = await (await fetch(root)).text();
   assert.match(home, /International cricket/);
   assert.match(home, /data-phase="live" aria-pressed="true"/);
-  assert.doesNotMatch(home, /href="\/demo(?:[?#][^"]*)?"/);
+  assert.match(home, /href="\/demo"[^>]*>Live<\/a>/);
   assert.match(await (await fetch(root + '/demo')).text(), /Live demo/);
   let state;
   for (let count = 0; count < 50; count++) {
