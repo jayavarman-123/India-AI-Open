@@ -123,7 +123,10 @@ test('asynchronous feed publishes real matches, preserves the demo API, and expo
   app.server.listen(0, '127.0.0.1');
   await once(app.server, 'listening');
   const root = 'http://127.0.0.1:' + app.server.address().port;
-  assert.match(await (await fetch(root)).text(), /International cricket/);
+  const home = await (await fetch(root)).text();
+  assert.match(home, /International cricket/);
+  assert.match(home, /data-phase="live" aria-pressed="true"/);
+  assert.doesNotMatch(home, /href="\/demo(?:[?#][^"]*)?"/);
   assert.match(await (await fetch(root + '/demo')).text(), /Live demo/);
   let state;
   for (let count = 0; count < 50; count++) {

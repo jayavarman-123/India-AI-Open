@@ -1,4 +1,4 @@
-const version = 'krikbuzz-shell-v9';
+const version = 'krikbuzz-shell-v10';
 const matchCache = 'krikbuzz-match-data-v1';
 const shell = ['/', '/demo', '/cricket.js', '/hub.css', '/reference-ui.js', '/styles.css', '/app.js', '/ask.js', '/engagement.js', '/match-details.js', '/over-data.js', '/browser-account.js', '/stadium.jpg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 const internationalMatch = /^\/api\/international(?:\/(?:wiki-[a-f0-9]{20}|(?:cs|sr)-\d{1,20}))?$/;

@@ -11,7 +11,7 @@ npm ci
 npm start
 ```
 
-Open the [local live demo](http://localhost:3000/demo) or [international match centre](http://localhost:3000). To configure admin, fan, or AI settings, copy [`.env.example`](.env.example) to `.env` and fill in the relevant values before startup. Use `cp .env.example .env` in Bash or `Copy-Item .env.example .env` in PowerShell. The server creates the SQLite database under `data/` on first run.
+Open the [international match centre](http://localhost:3000). It opens on live international matches, with fixtures and completed games available under Schedule and Results. To configure admin, fan, or AI settings, copy [`.env.example`](.env.example) to `.env` and fill in the relevant values before startup. Use `cp .env.example .env` in Bash or `Copy-Item .env.example .env` in PowerShell. The server creates the SQLite database under `data/` on first run.
 
 ### Test logins
 
@@ -95,7 +95,7 @@ Open `/` or `/cricket` for international Tests, ODIs and T20Is. Filter by team, 
 - For provider-reported live scores, configure `CRICKET_LIVE_API_KEY` with an authorized [Sportradar Cricket v2 key](https://developer.sportradar.com/cricket/reference/cricket-overview). Set `CRICKET_LIVE_ACCESS=t` for trial or `p` for production. The server checks once a minute while international matches are live and less often when idle.
 - The server retains the last successful results through restarts and upstream interruptions. The sync timestamp describes retrieval, while the match date describes play.
 
-Open `/demo` for the simulated match centre and fan activities. Its WebSocket feed and API remain available for the original live demo.
+For hackathon evaluation, open `/demo` directly to use the simulated match centre and fan activities. The simulator continues to supply the `demo` API and WebSocket match.
 
 Use **Squad** after **Scorecard** for the playing XI, bench, and published coach references. **Overs** shows the bowlers, batters at the crease, deliveries, runs, wickets, and extras by innings. The demo updates these details from the WebSocket feed. International lineups and overs appear where the published match record has coverage. Bench and injury status require an announced squad and a confirmed XI for that fixture. [Cricsheet match data](https://cricsheet.org/format/json/).
 

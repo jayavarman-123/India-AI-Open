@@ -12,9 +12,9 @@ const matchIdFormat = /^(?:wiki-[a-f0-9]{20}|(?:cs|sr)-\d{1,20})$/;
 const params = new URLSearchParams(location.search);
 const fromLink = params.get('match');
 let selected = matchIdFormat.test(fromLink ?? '') ? fromLink : null;
-let phase = ['live', 'upcoming', 'results'].includes(params.get('view')) ? params.get('view') : 'results';
-let explicitFilter = params.has('view') || Boolean(selected);
+let phase = ['upcoming', 'results'].includes(params.get('view')) ? params.get('view') : 'live';
 let data;
+let offlineCopy = false;
 let timer;
 let detail;
 let detailOffline = false;
@@ -88,15 +88,20 @@ function cardFor(match) {
 }
 
 function renderList(force = false) {
-  if (!data) return;
+  $('matches-heading').textContent = { live: 'Live matches', upcoming: 'Schedule', results: 'Results' }[phase];
   for (const button of document.querySelectorAll('[data-phase]')) {
     button.setAttribute('aria-pressed', String(button.dataset.phase === phase));
   }
-  $('live-count').textContent = data.live.length;
+  if (!data) return;
+  const liveAvailable = !offlineCopy && data.status.liveConfigured && !data.status.live.stale;
+  const live = liveAvailable ? data.live : [];
+  $('live-count').hidden = !liveAvailable;
+  $('live-count').textContent = live.length;
   const format = $('match-format').value;
   const division = $('match-division').value;
   const team = $('match-search').value.trim().toLowerCase();
-  const rows = data[phase].filter(match => (!format || format === match.format) && (!division || division === match.division) &&
+  const matches = phase === 'live' ? live : data[phase];
+  const rows = matches.filter(match => (!format || format === match.format) && (!division || division === match.division) &&
     (!team || [...match.teams, match.series].join(' ').toLowerCase().includes(team)));
   const key = JSON.stringify([phase, selected, rows]);
   if (force || lastRows !== key) {
@@ -108,9 +113,9 @@ function renderList(force = false) {
   const message = $('match-state');
   message.hidden = rows.length > 0;
   if (rows.length) return;
-  if (format || division || team) message.textContent = 'No matches fit these filters.';
-  else if (phase === 'live') message.textContent = data.status.liveConfigured
-    ? 'No international matches are reported live by the feed.' : 'Live scores require an active live-data provider.';
+  if (phase === 'live' && !liveAvailable) message.textContent = 'Live international scores are currently unavailable.';
+  else if (format || division || team) message.textContent = 'No matches fit these filters.';
+  else if (phase === 'live') message.textContent = 'No international matches are live right now.';
   else if (data.status.syncing) message.textContent = 'Syncing international matches…';
   else if (data.status.calendar.stale && !data.status.calendar.updatedAt) message.textContent = 'The source is temporarily unavailable. The next refresh will retry.';
   else message.textContent = phase === 'results' ? 'No recent international results are available.' : 'No fixtures are available in this schedule window.';
@@ -122,16 +127,30 @@ function showFeedStatus(message) {
   $('source-status').textContent = message;
 }
 
-async function renderAccountLink() {
+async function renderAccount() {
   try {
     const account = await currentAccount();
     const link = $('hub-account');
     const signedIn = account && !account.verificationRequired;
-    link.textContent = signedIn ? 'My account' : account ? 'Verify email' : 'Sign in';
-    link.href = signedIn ? '/demo#account' : '/login';
+    link.hidden = Boolean(signedIn);
+    link.textContent = account?.verificationRequired ? 'Verify email' : 'Sign in';
+    $('hub-signout').hidden = !signedIn;
   } catch {}
 }
-window.addEventListener('pageshow', renderAccountLink);
+window.addEventListener('pageshow', renderAccount);
+$('hub-signout').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) });
+    if (!response.ok && response.status !== 401) throw new Error('Sign-out failed.');
+    await renderAccount();
+  } catch {
+    button.textContent = 'Retry sign-out';
+  } finally {
+    button.disabled = false;
+  }
+});
 
 function table(headers, rows, name) {
   const scroll = element('div', undefined, 'score-table');
@@ -281,13 +300,17 @@ function selectMatch(id) {
   void loadDetails(id, true);
 }
 
-$('close-detail').addEventListener('click', () => {
-  const previous = selected;
+function clearSelection() {
   detailRequest++;
   selected = null;
   detail = null;
   updateAskContext();
   $('match-detail').hidden = true;
+}
+
+$('close-detail').addEventListener('click', () => {
+  const previous = selected;
+  clearSelection();
   saveLocation();
   renderList();
   [...$('match-list').querySelectorAll('button')].find(button => button.dataset.match === previous)?.focus();
@@ -303,7 +326,7 @@ async function load() {
     const key = JSON.stringify([offline, fresh]);
     const changed = key !== lastFeed;
     data = fresh;
-    if (!explicitFilter && !data.results.length && data.live.length) phase = 'live';
+    offlineCopy = offline;
     showFeedStatus(offline ? 'Offline copy' : data.status.calendar.stale ? 'Schedule refresh delayed' : '');
     if (changed) {
       lastFeed = key;
@@ -312,6 +335,9 @@ async function load() {
     if (selected) await loadDetails(selected, $('match-detail').hidden);
   } catch {
     showFeedStatus('Could not reach the match feed.');
+    offlineCopy = true;
+    lastFeed = '';
+    if (data) renderList();
     if (!data) {
       $('match-state').hidden = false;
       $('match-state').textContent = 'Match data is temporarily unavailable.';
@@ -325,8 +351,9 @@ async function load() {
 
 for (const button of document.querySelectorAll('[data-phase]')) {
   button.addEventListener('click', () => {
+    if (button.dataset.phase === phase) return;
+    clearSelection();
     phase = button.dataset.phase;
-    explicitFilter = true;
     saveLocation();
     renderList();
   });
@@ -343,4 +370,5 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('online', () => void load());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+renderList();
 void load();

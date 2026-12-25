@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b101c">
-  <meta name="description" content="International cricket fixtures, real results, national teams and scorecards.">
+  <meta name="description" content="Live international cricket matches, fixtures, results and scorecards.">
   <title>International Cricket · Krikbuzz Live</title>
   <link rel="icon" type="image/png" href="/icon-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -18,9 +18,9 @@
     <div class="frame header-inner international-header">
       <a class="brand" href="/" aria-label="Krikbuzz Live home"><span class="brand-icon" aria-hidden="true"></span><span>Krikbuzz<span class="brand-live">Live</span></span></a>
       <nav aria-label="Cricket pages">
-        <a class="button button-primary" href="/demo">Live demo</a>
         <a class="button button-quiet" href="/rankings">Rankings</a>
         <a class="button button-quiet" href="/login" id="hub-account">Sign in</a>
+        <button class="button button-quiet" id="hub-signout" type="button" hidden>Sign out</button>
       </nav>
     </div>
   </header>
@@ -32,31 +32,13 @@
       </div>
       <div class="feed-indicator" id="feed-indicator"><span></span> <p id="source-status" role="status">Connecting to match feeds…</p></div>
     </header>
-    <section class="card activity ask-card international-ask" id="ask-match" aria-labelledby="ask-title">
-      <div class="card-heading">
-        <div class="card-title"><span class="card-icon violet" aria-hidden="true">✦</span><div><h2 id="ask-title">Ask the Match</h2><p id="ask-context">ICC rankings or a match you select</p></div></div>
-      </div>
-      <div class="suggested-questions" aria-label="Suggested questions">
-        <button class="chip" type="button" data-question="Who is the No. 1 T20I bowler?">No. 1 T20I bowler</button>
-        <button class="chip" type="button" data-question="Who is the No. 1 Test batter?">No. 1 Test batter</button>
-        <button class="chip" type="button" data-question="Who won?" data-match-question hidden>Who won?</button>
-        <button class="chip" type="button" data-question="Who is the top scorer?" data-match-question hidden>Top scorer</button>
-      </div>
-      <form class="entry-form" id="ask-form">
-        <label class="sr-only" for="question">Ask a cricket question</label>
-        <input id="question" name="question" maxlength="300" placeholder="Ask a cricket question…" required>
-        <button class="button button-quiet voice-button" type="button" id="voice-question" aria-label="Dictate question" aria-pressed="false" title="Microphone audio may be processed by your browser’s speech service" hidden>Voice</button>
-        <button class="button square button-violet" type="submit" aria-label="Ask question" aria-haspopup="dialog">↑</button>
-      </form>
-      <p class="feedback" id="voice-status" role="status" hidden></p>
-    </section>
     <section class="international-board" aria-labelledby="matches-heading">
-      <h2 id="matches-heading">Matches</h2>
+      <h2 id="matches-heading">Live matches</h2>
       <div class="section-controls">
         <div class="match-tabs" role="group" aria-label="Match status">
-          <button type="button" data-phase="live" aria-pressed="false">Live <span id="live-count">0</span></button>
+          <button type="button" data-phase="live" aria-pressed="true">Live <span id="live-count" hidden></span></button>
           <button type="button" data-phase="upcoming" aria-pressed="false">Schedule</button>
-          <button type="button" data-phase="results" aria-pressed="true">Results</button>
+          <button type="button" data-phase="results" aria-pressed="false">Results</button>
         </div>
         <div class="match-filters">
           <label for="match-format"><span class="sr-only">Match format</span>
@@ -95,6 +77,24 @@
           </div>
         </aside>
       </div>
+    </section>
+    <section class="card activity ask-card international-ask" id="ask-match" aria-labelledby="ask-title">
+      <div class="card-heading">
+        <div class="card-title"><span class="card-icon violet" aria-hidden="true">✦</span><div><h2 id="ask-title">Ask the Match</h2><p id="ask-context">ICC rankings or a match you select</p></div></div>
+      </div>
+      <div class="suggested-questions" aria-label="Suggested questions">
+        <button class="chip" type="button" data-question="Who is the No. 1 T20I bowler?">No. 1 T20I bowler</button>
+        <button class="chip" type="button" data-question="Who is the No. 1 Test batter?">No. 1 Test batter</button>
+        <button class="chip" type="button" data-question="Who won?" data-match-question hidden>Who won?</button>
+        <button class="chip" type="button" data-question="Who is the top scorer?" data-match-question hidden>Top scorer</button>
+      </div>
+      <form class="entry-form" id="ask-form">
+        <label class="sr-only" for="question">Ask a cricket question</label>
+        <input id="question" name="question" maxlength="300" placeholder="Ask a cricket question…" required>
+        <button class="button button-quiet voice-button" type="button" id="voice-question" aria-label="Dictate question" aria-pressed="false" title="Microphone audio may be processed by your browser’s speech service" hidden>Voice</button>
+        <button class="button square button-violet" type="submit" aria-label="Ask question" aria-haspopup="dialog">↑</button>
+      </form>
+      <p class="feedback" id="voice-status" role="status" hidden></p>
     </section>
   </main>
   <footer class="frame page-footer international-footer">

@@ -9,6 +9,7 @@
 .feed-indicator[data-delayed="true"] span { background: #e6b858; }
 .feed-indicator p { font-size: .73rem; overflow-wrap: anywhere; }
 .international-footer a:hover { color: var(--mint); }
+.international-board { margin-block: 18px; }
 .international-board h2 { font-size: 1.18rem; }
 .section-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .match-tabs, .match-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
