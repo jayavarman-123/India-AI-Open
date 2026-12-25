@@ -41,7 +41,22 @@ function subscriptionFrom(value, now) {
   return { endpoint, auth: auth.toString('base64url'), p256dh: publicKey.toString('base64url'), expires };
 }
 
-export function createPushService({ sql }, { publicKey, privateKey, subject, send = webPush.sendNotification } = {}) {
+function persistedIdentity({ sql, transaction }) {
+  return transaction(() => {
+    const found = sql('SELECT public_key AS publicKey, private_key AS privateKey FROM push_identity WHERE id = 1').get();
+    if (found) return found;
+    const generated = webPush.generateVAPIDKeys();
+    sql('INSERT INTO push_identity VALUES (1, ?, ?)').run(generated.publicKey, generated.privateKey);
+    return generated;
+  });
+}
+
+export function createPushService(store, { publicKey, privateKey, subject, provision = false, send = webPush.sendNotification } = {}) {
+  const { sql } = store;
+  if (provision && !publicKey && !privateKey) {
+    if (!subject) throw new Error('Set a Web Push contact subject before provisioning a push identity.');
+    ({ publicKey, privateKey } = persistedIdentity(store));
+  }
   const enabled = Boolean(publicKey || privateKey || subject);
   if (enabled) webPush.getVapidHeaders('https://web.push.apple.com', subject, publicKey, privateKey, 'aes128gcm');
 

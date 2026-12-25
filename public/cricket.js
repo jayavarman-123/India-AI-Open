@@ -1,4 +1,4 @@
-import { $, dateLabel, element, formatNames, getReference } from './reference-ui.js';
+import { $, dateLabel, element, formatNames } from './reference-ui.js';
 import { setupAsk } from './ask.js';
 
 const divisions = { mens: 'Men’s', womens: 'Women’s' };
@@ -15,10 +15,17 @@ let explicitFilter = params.has('view') || Boolean(selected);
 let data;
 let timer;
 let detail;
+let detailOffline = false;
 let detailRequest = 0;
 let loading = false;
 let lastFeed = '';
 let lastRows = '';
+
+async function readMatchFeed(path) {
+  const response = await fetch(path, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error('Match data is temporarily unavailable.');
+  return { body: await response.json(), offline: response.headers.get('X-Krikbuzz-Offline') === '1' };
+}
 
 function saveLocation() {
   const url = new URL(location.href);
@@ -106,11 +113,15 @@ function renderList(force = false) {
   else message.textContent = phase === 'results' ? 'No recent international results are available.' : 'No fixtures are available in this schedule window.';
 }
 
-function renderFreshness() {
+function renderFreshness(offline) {
   const { calendar, archive, live, liveConfigured } = data.status;
   const times = [calendar.updatedAt, archive.updatedAt, liveConfigured ? live.updatedAt : null].filter(Boolean);
   const last = times.sort().at(-1);
-  $('feed-indicator').dataset.delayed = String(calendar.stale);
+  $('feed-indicator').dataset.delayed = String(offline || calendar.stale);
+  if (offline) {
+    $('source-status').textContent = last ? 'Offline copy · synced ' + timeFormat.format(new Date(last)) : 'Offline copy';
+    return;
+  }
   $('source-status').textContent = last
     ? (calendar.stale ? 'Schedule refresh delayed · last sync ' : 'Last source sync ') + timeFormat.format(new Date(last))
     : 'Waiting for the first source sync';
@@ -200,6 +211,7 @@ function renderDetail(announce) {
   const status = element('p', detail.result || (detail.status === 'pending' ? 'Result awaiting publication' : statuses[detail.status]), 'card-result');
   status.dataset.status = detail.status;
   const body = [status, facts(detail)];
+  if (detailOffline) body.unshift(element('p', 'Offline copy of the last loaded scorecard.', 'card-meta'));
   if (detail.scorecard.length) {
     const cards = detail.scorecard.map((innings, index) => inningsCard(innings, index,
       currentInnings.length ? currentInnings.includes(String(index)) : index === 0));
@@ -236,10 +248,11 @@ async function loadDetails(id, announce = false) {
     $('detail-body').replaceChildren(element('p', 'Loading scorecard…', 'card-meta'));
   }
   try {
-    const next = await getReference('/api/international/' + encodeURIComponent(id));
+    const { body: next, offline } = await readMatchFeed('/api/international/' + encodeURIComponent(id));
     if (request !== detailRequest || selected !== id) return;
-    if (JSON.stringify(detail) !== JSON.stringify(next) || announce) {
+    if (JSON.stringify(detail) !== JSON.stringify(next) || detailOffline !== offline || announce) {
       detail = next;
+      detailOffline = offline;
       renderDetail(announce);
     }
   } catch {
@@ -275,13 +288,14 @@ async function load() {
   clearTimeout(timer);
   $('retry-matches').hidden = true;
   try {
-    const fresh = await getReference('/api/international');
-    const changed = JSON.stringify(fresh) !== lastFeed;
+    const { body: fresh, offline } = await readMatchFeed('/api/international');
+    const key = JSON.stringify([offline, fresh]);
+    const changed = key !== lastFeed;
     data = fresh;
     if (!explicitFilter && !data.results.length && data.live.length) phase = 'live';
     if (changed) {
-      lastFeed = JSON.stringify(fresh);
-      renderFreshness();
+      lastFeed = key;
+      renderFreshness(offline);
       renderList();
     }
     if (selected) await loadDetails(selected, $('match-detail').hidden);
@@ -316,5 +330,6 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearTimeout(timer);
   else void load();
 });
+window.addEventListener('online', () => void load());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js').catch(() => {});
 void load();

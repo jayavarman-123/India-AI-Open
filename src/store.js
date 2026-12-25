@@ -47,6 +47,9 @@ export function openStore(path) {
       commentary_source TEXT NOT NULL, PRIMARY KEY(match_id, seq)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS balls_by_over ON balls(match_id, innings, over);
+    CREATE TABLE IF NOT EXISTS generated_commentary (
+      version INTEGER NOT NULL, facts TEXT NOT NULL, line TEXT NOT NULL, PRIMARY KEY(version, facts)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS predictions (
       match_id TEXT NOT NULL, innings INTEGER NOT NULL, over INTEGER NOT NULL,
       user_id TEXT NOT NULL REFERENCES users(id), bucket INTEGER NOT NULL CHECK(bucket BETWEEN 0 AND 2),
@@ -62,6 +65,9 @@ export function openStore(path) {
       id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT NOT NULL UNIQUE,
       user_id TEXT NOT NULL REFERENCES users(id), auth TEXT NOT NULL, p256dh TEXT NOT NULL,
       vapid_key TEXT NOT NULL, expires INTEGER
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS push_identity (
+      id INTEGER PRIMARY KEY CHECK(id = 1), public_key TEXT NOT NULL, private_key TEXT NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS push_subscriptions_by_key ON push_subscriptions(vapid_key, user_id);
     CREATE TABLE IF NOT EXISTS innings_summaries (

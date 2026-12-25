@@ -5,7 +5,7 @@ services:
     plan: 0.5c-512mb
     region: singapore
     buildCommand: npm ci && npm test
-    startCommand: npm start
+    startCommand: node src/server.js
     healthCheckPath: /api/health
     autoDeployTrigger: checksPass
     envVars:
@@ -17,6 +17,8 @@ services:
         value: /var/data/krikbuzz.sqlite
       - key: AI_BASE_URL
         value: https://api.groq.com/openai/v1
+      - key: PUSH_AUTOCONFIGURE
+        value: "true"
     disk:
       name: match-data
       mountPath: /var/data

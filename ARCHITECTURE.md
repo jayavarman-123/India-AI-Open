@@ -2,7 +2,7 @@
 
 ## Runtime
 
-One Node.js process serves the responsive web client, REST API, WebSocket hub, and simulator. The simulator produces a delivery every 2.6 seconds during normal operation. SQLite in WAL mode is the source of truth. An OpenAI-compatible endpoint handles bounded classifications and template selection outside the delivery transaction. The default deployment keeps the entire database on one persistent disk. Optional Redis gateways scale WebSocket connections independently of this writer.
+One Node.js process serves the responsive web client, REST API, WebSocket hub, and simulator. The simulator produces a delivery every 2.6 seconds during normal operation. SQLite in WAL mode is the source of truth. An OpenAI-compatible endpoint composes bounded commentary and classifies requests outside the delivery transaction. The default deployment keeps the entire database on one persistent disk. Optional Redis gateways scale WebSocket connections independently of this writer.
 
 ```mermaid
 flowchart LR
@@ -45,9 +45,11 @@ flowchart LR
 | `social_identities`, `social_flows`, `social_handoffs` | Provider subject mapping and short-lived, one-time browser state |
 | `match_archive` | Completed game projection with both batting scorecards and final result |
 | `balls` | `(match_id, seq)` primary key, innings, over, runs, full event and post-delivery score, commentary, commentary source. Secondary index covers over settlement. |
+| `generated_commentary` | Validated commentary templates keyed by grammar version and delivery facts |
 | `predictions` | `(match_id, innings, over, user_id)` primary key. Bucket, points and voided state stored per entry. Unsettled or voided points are null. |
 | `chat` | Message ID, match ID, user ID, text and timestamp |
 | `push_subscriptions` | Endpoint, owning user, browser-provided encryption keys, VAPID public key identifier and optional expiry |
+| `push_identity` | Persistent VAPID identity when automatic provisioning is enabled |
 | `innings_summaries` | `(match_id, innings)` primary key, three highlights and generation source |
 
 The full score snapshot in each ball makes both a fresh boot and a reconnect independent of preceding calculations by the browser. It costs additional disk per ball. Match `demo` never reuses a sequence number or an innings number. Legal balls advance the overs clock, while wides and no-balls contribute to total runs and the prediction bucket. A chase ends when the target is reached. If an innings ends mid-over, the runs already recorded settle that over.
@@ -109,9 +111,9 @@ A crash before a delivery commit leaves no visible ball. A crash after commit le
 
 ## AI and trust boundaries
 
-The provider selects from server-supplied text or enum values. It receives a minimal fact set for commentary and can only select a line consistent with that delivery. Model output cannot change the scoring state. The simulator commits and publishes the ball with local commentary first. A valid selection can update the stored line and emit a supplementary commentary event.
+For commentary, the provider composes a line from permitted fragments for the delivery outcome. The server checks the complete line and fills in the batter from the ball record. The writer reuses approved templates for deliveries with the same outcome, runs, and legality. When generation is needed, the ball commits and publishes with local commentary immediately. A valid response updates the stored line and emits a supplementary event. Repeated deliveries can therefore carry model-generated commentary on the initial frame without an external request per delivery.
 
-Ask the match classifies supported intents and reads the current match state to calculate the answer. The server supplies all numbers and refuses unsupported questions. The same approach gives innings recaps three verified facts. The chat route applies a per-user rolling limit and local checks before sending the message to the provider. Configured moderation must return a recognized allow verdict before a message is stored or broadcast. In credential-free mode, moderation uses local rules, which cover fewer forms of abuse.
+Ask the Match classifies supported intents and reads the current match state to calculate the answer. The server supplies all numbers and refuses unsupported questions. The same approach gives innings recaps three verified facts, with a cached LLM choice of which fact leads for each match situation. Commentary and summary slots are reserved separately from interactive AI traffic. A provider rate-limit response pauses new model requests for a bounded time. Chat applies per-fan limits before moderation and a match-wide cap before broadcast. Configured moderation requires an explicit allow verdict before persisting or broadcasting a message. Without credentials, moderation uses local rules, which cover fewer forms of abuse.
 
 Signup enforces the fan role. Server-side session lookup enforces admin access for simulation. Passwords are salted and hashed with scrypt. The database stores a digest of each bearer token. Browser inputs and model outputs are untrusted. The feed WebSocket is read-only. Database writes use bound SQL parameters, and provider keys come from process environment variables.
 
@@ -145,7 +147,7 @@ The writer remains a single point of failure for mutations and the authoritative
 
 ## Scaling to 100,000 connected fans
 
-The first bottleneck for a popular match is the single gateway's socket working set and burst of writes per delivery. For an illustrative 1–2 KB ball event at one ball every three seconds, 100,000 sockets need about 33–67 MB/s of average outbound application payload and a synchronized burst at each delivery. TLS and reconnecting viewers add load. Public chat has a larger worst-case fan-out than the ball feed because each message is a separate event delivered to every fan. Cap aggregate chat delivery per match or split the crowd into rooms before exposing that stream to a stadium-sized audience. A restart also concentrates replay and reconnect traffic onto the one gateway. Benchmarks on the local 50-client test cannot predict those limits.
+The first bottleneck for a popular match is the single gateway's socket working set and burst of writes per delivery. For an illustrative 1–2 KB ball event at one ball every three seconds, 100,000 sockets need about 33–67 MB/s of average outbound application payload and a synchronized burst at each delivery. TLS and reconnecting viewers add load. The demo limits match-wide chat broadcasts to 24 approved messages per 10 seconds. A stadium-sized audience would still need chat rooms or aggregated delivery to avoid multiplying each message by the full audience. A restart also concentrates replay and reconnect traffic onto one gateway. Local 50-client results establish the test outcome at that size.
 
 Beyond the implemented gateway mode, a highly available multi-region design needs a managed relational store and durable publication.
 

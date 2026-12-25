@@ -4,13 +4,14 @@ import test from 'node:test';
 import WebSocket from 'ws';
 
 const liveUrl = process.env.KRIKBUZZ_LIVE_URL;
+const requireAi = process.env.KRIKBUZZ_REQUIRE_AI === '1';
 
 function subscribe(t, url, since) {
   const socketUrl = new URL('/ws', url);
   socketUrl.protocol = socketUrl.protocol === 'https:' ? 'wss:' : 'ws:';
   socketUrl.search = new URLSearchParams({ matchId: 'demo', since });
   const socket = new WebSocket(socketUrl);
-  const client = { socket, balls: new Map(), readyAt: null, error: null };
+  const client = { socket, balls: new Map(), commentary: new Map(), lastSeq: since, readyAt: null, error: null };
   t.after(() => socket.terminate());
   socket.on('error', error => { client.error = error; });
   socket.on('message', raw => {
@@ -21,12 +22,16 @@ function subscribe(t, url, since) {
       client.error = error;
       return;
     }
-    if (event.type === 'ready') client.readyAt = event.seq;
+    if (event.type === 'ready') {
+      if (event.seq !== client.lastSeq || client.readyAt !== null) client.error = new Error('Ready arrived before ordered replay finished');
+      client.readyAt = event.seq;
+    }
     if (event.type === 'ball') {
-      const previous = [...client.balls.keys()].at(-1) ?? since;
-      if (event.seq !== previous + 1) client.error = new Error('Out-of-order ball ' + event.seq + ' after ' + previous);
+      if (event.seq !== client.lastSeq + 1) client.error = new Error('Out-of-order ball ' + event.seq + ' after ' + client.lastSeq);
+      client.lastSeq = event.seq;
       client.balls.set(event.seq, { ...event, arrival: Date.now() });
     }
+    if (event.type === 'commentary') client.commentary.set(event.seq, event);
   });
   return client;
 }
@@ -51,7 +56,10 @@ test('public deployment serves anonymous traffic and fans out to 50 sockets', {
   assert.deepEqual(await health.json(), { status: 'ok' });
   const page = await http('/');
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /<title>[^<]*Krikbuzz/i);
+  assert.match(await page.text(), /href="\/demo"[^>]*>Live demo</i);
+  const demo = await http('/demo');
+  assert.equal(demo.status, 200);
+  assert.match(await demo.text(), /<title>[^<]*Krikbuzz/i);
   const found = await (await http('/api/matches')).json();
   const match = found.matches.find(entry => entry.id === 'demo');
   assert.ok(match);
@@ -70,7 +78,7 @@ test('public deployment serves anonymous traffic and fans out to 50 sockets', {
   assert.ok(worst < 1000, 'Maximum end-to-end latency must stay below 1000 ms');
   const disconnected = fans.pop();
   disconnected.socket.terminate();
-  const last = [...disconnected.balls.keys()].at(-1);
+  const last = disconnected.lastSeq;
   await waitFor(fans, () => fans.every(client => client.balls.has(last + 2)));
   const resumed = subscribe(t, liveUrl, last);
   await waitFor([resumed], () => resumed.readyAt !== null);
@@ -79,4 +87,19 @@ test('public deployment serves anonymous traffic and fans out to 50 sockets', {
   const history = await http('/api/matches/demo/balls?since=' + last);
   assert.equal(history.status, 200);
   assert.deepEqual((await history.json()).balls.slice(0, 2).map(ball => ball.seq), [last + 1, last + 2]);
+});
+
+test('deployed AI produces verified commentary while deliveries continue', {
+  skip: (!liveUrl || !requireAi) && 'Set KRIKBUZZ_LIVE_URL and KRIKBUZZ_REQUIRE_AI=1 for the provider smoke test',
+  timeout: 25_000,
+}, async t => {
+  const response = await fetch(new URL('/api/matches', liveUrl), { signal: AbortSignal.timeout(10_000) });
+  assert.equal(response.status, 200);
+  const match = (await response.json()).matches.find(entry => entry.id === 'demo');
+  assert.equal(match?.aiEnabled, true, 'Configure a real LLM provider for the deployed demo');
+  const client = subscribe(t, liveUrl, match.latestBall?.seq ?? 0);
+  await waitFor([client], () => client.readyAt !== null);
+  const hasGeneratedLine = () => [...client.balls.values(), ...client.commentary.values()]
+    .some(event => event.seq > client.readyAt && event.commentarySource === 'llm' && event.commentary?.trim());
+  await waitFor([client], hasGeneratedLine);
 });

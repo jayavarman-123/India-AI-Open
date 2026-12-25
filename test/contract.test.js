@@ -218,12 +218,17 @@ test('restart preserves sequence, users, predictions and chat history on disk', 
 
 test('AI commentary cannot delay the live ball or inject numbers into score answers', async t => {
   const commentary = Promise.withResolvers();
+  const template = 'To the boundary. A boundary adds four for {batter}.';
+  let generations = 0;
   const provider = async (_url, init) => {
     const request = JSON.parse(init.body);
     const task = request.messages[0].content;
     const input = JSON.parse(request.messages[1].content);
     let reply;
-    if (task.startsWith('Choose the more natural')) reply = await commentary.promise;
+    if (task.startsWith('Write a one-line')) {
+      generations++;
+      reply = await commentary.promise;
+    }
     if (task.startsWith('Classify')) reply = input.question.includes('most runs') ? 'top_scorer' : 'The score is 999.';
     if (task.startsWith('Moderate')) reply = 'block';
     return Response.json({ choices: [{ message: { content: reply } }] });
@@ -240,16 +245,24 @@ test('AI commentary cannot delay the live ball or inject numbers into score answ
     const event = await client.matching(message => message.type === 'ball' && message.seq === ball.seq);
     assert.ok(event.received - initiated < 1000);
     assert.equal(event.score.runs, 4);
-    commentary.resolve('second');
-    await client.matching(message => message.type === 'commentary' && message.seq === ball.seq);
+    assert.equal(event.commentarySource, 'rules');
+    commentary.resolve(template);
+    const update = await client.matching(message => message.type === 'commentary' && message.seq === ball.seq);
+    assert.equal(update.commentary, template.replace('{batter}', ball.batter));
     const { data: asked } = await app.post(match + '/ask', { question: 'Which player has the most runs so far?' });
     assert.equal(asked.answer, ball.batter + ' leads with 4 runs.');
     const { data: unknown } = await app.post(match + '/ask', { question: 'How tall is the scoreboard?' });
     assert.match(unknown.answer, /don’t have data/);
     assert.doesNotMatch(unknown.answer, /999/);
     assert.equal((await app.post(match + '/chat', { text: 'Provider-only example' }, fanUser.token)).status, 422);
+    const next = app.simulate();
+    assert.equal(next.commentarySource, 'llm');
+    assert.equal(next.commentary, template.replace('{batter}', next.batter));
+    assert.equal(generations, 1);
+    const replay = await app.request(match + '/balls?since=0');
+    assert.deepEqual(replay.data.balls.map(row => row.commentarySource), ['llm', 'llm']);
   } finally {
-    commentary.resolve('second');
+    commentary.resolve(template);
   }
 });
 

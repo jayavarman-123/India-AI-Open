@@ -1,5 +1,5 @@
 .international-hub { padding-block: 24px 50px; }
-.international-header nav { display: flex; gap: 5px; }
+.international-header nav { display: flex; flex-wrap: wrap; gap: 5px; }
 .international-hero { min-height: 172px; display: flex; align-items: end; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: clamp(15px, 4vw, 32px); border-radius: 18px; border: 1px solid #34564e; background: linear-gradient(106deg,#0c1a25 18%,#0e2c2cd9 78%), url('/stadium.jpg') center 62% / cover; }
 .international-hero h1 { font-size: clamp(2.15rem, 6vw, 4.25rem); letter-spacing: -.065em; line-height: 1.04; margin: 0 0 7px; }
 .international-hero p { color: #c2d5dc; font-size: .87rem; }
@@ -60,4 +60,7 @@
   .international-layout:has(.match-detail:not([hidden])) { grid-template-columns: 1fr; }
   .international-layout:has(.match-detail:not([hidden])) .match-detail { grid-row: 1; }
   .international-layout:has(.match-detail:not([hidden])) .international-grid { grid-template-columns: repeat(auto-fill, minmax(min(258px, 100%), 1fr)); }
+}
+@media (max-width: 440px) {
+  .international-header { flex-wrap: wrap; gap: 4px 10px; padding-block: 7px; }
 }

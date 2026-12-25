@@ -33,13 +33,12 @@ export function createHub(server, { getLatest, readAfter, publicOrigin, onError 
         const head = getLatest();
         if (cursor === head) {
           // Join the live set without an await after reading the head.
-          write(socket, JSON.stringify({ type: 'ready', seq: cursor }));
-          live.add(socket);
+          if (write(socket, JSON.stringify({ type: 'ready', seq: cursor }))) live.add(socket);
           return;
         }
         const page = await readAfter(cursor, head);
         if (socket.readyState !== WebSocket.OPEN) return;
-        if (!page.length || page[0].seq !== cursor + 1) {
+        if (!page.length || page.some((ball, index) => ball.seq !== cursor + index + 1 || ball.seq > head)) {
           socket.close(1011, 'Replay temporarily unavailable');
           return;
         }

@@ -133,6 +133,32 @@ test('push is disabled without a configured VAPID identity', async t => {
   assert.deepEqual(await response.json(), { publicKey: null });
 });
 
+test('the hosted push identity is created once and survives a restart', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'krikbuzz-push-identity-'));
+  const options = {
+    databasePath: join(folder, 'app.sqlite'), autoSimulate: false,
+    push: { provision: true, subject: 'https://krikbuzz.example.test' },
+  };
+  let app;
+  t.after(async () => {
+    await app?.stop();
+    await rm(folder, { recursive: true, force: true });
+  });
+  async function readKey() {
+    app = await createMatchServer(options);
+    app.server.listen(0, '127.0.0.1');
+    await once(app.server, 'listening');
+    const response = await fetch('http://127.0.0.1:' + app.server.address().port + route);
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  const key = await readKey();
+  assert.match(key.publicKey, /^[A-Za-z0-9_-]{87}$/);
+  assert.deepEqual(Object.keys(key), ['publicKey']);
+  await app.stop();
+  assert.deepEqual(await readKey(), key);
+});
+
 test('the service worker displays wicket pushes and focuses the match on click', async () => {
   const { readFile } = await import('node:fs/promises');
   const { runInNewContext } = await import('node:vm');

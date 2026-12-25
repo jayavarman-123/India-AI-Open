@@ -70,22 +70,25 @@ test('configured AI accepts fixed decision labels and cannot return its own numb
     baseUrl: 'https://llm.invalid/v1/',
     fetcher: async (url, init) => {
       calls.push({ url, body: JSON.parse(init.body) });
-      const replies = ['second', 'score is 999', 'block', 'top_scorer', 'scoreboard'];
+      const replies = ['To the boundary. A boundary adds four for {batter}.', '{batter} scores 999 runs.',
+        'score is 999', 'block', 'top_scorer', 'scoreboard'];
       return Response.json({ choices: [{ message: { content: replies[calls.length - 1] } }] });
     },
   });
   const ball = bowl(null, .8);
-  const lines = commentaryLines(ball);
-  assert.equal(await mock.commentary(ball, lines), 'second');
+  const grammar = {
+    delivery: { outcome: ball.outcome, runs: ball.runs, legal: ball.legal },
+    openings: ['', 'To the boundary. '],
+    statements: commentaryLines({ ...ball, batter: '{batter}' }),
+  };
+  assert.equal(await mock.commentary(grammar), 'To the boundary. A boundary adds four for {batter}.');
+  assert.equal(await mock.commentary(grammar), null);
   assert.equal(await mock.intent('Make up the score'), null);
   assert.equal(await mock.moderation('Mock provider blocks this label'), 'block');
   assert.equal(await mock.intent('Show the leading batter'), 'top_scorer');
   assert.equal(await mock.summary(summaryLines(ball.score)), 'scoreboard');
   assert.equal(calls[0].url, 'https://llm.invalid/v1/chat/completions');
-  assert.deepEqual(JSON.parse(calls[0].body.messages[1].content), {
-    delivery: { batter: ball.batter, outcome: '4', runs: 4, legal: true },
-    first: lines[0], second: lines[1],
-  });
+  assert.deepEqual(JSON.parse(calls[0].body.messages[1].content), grammar);
   assert.equal(await mock.moderation('you idiot'), 'block');
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
 });

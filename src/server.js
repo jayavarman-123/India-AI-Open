@@ -11,10 +11,12 @@ if (Boolean(env.AI_API_KEY) !== Boolean(env.AI_MODEL)) {
 }
 const relay = env.REDIS_URL ? createRedisPublisher({ url: env.REDIS_URL, channel: env.REDIS_CHANNEL }) : undefined;
 const email = mailConfig(env);
+const publicOrigin = env.PUBLIC_ORIGIN || env.RENDER_EXTERNAL_URL;
+const provisionPush = env.PUSH_AUTOCONFIGURE === 'true';
 const config = {
   email,
   social: {
-    origin: env.AUTH_ORIGIN || env.PUBLIC_ORIGIN,
+    origin: env.AUTH_ORIGIN || publicOrigin,
     google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
     facebook: { clientId: env.FACEBOOK_CLIENT_ID, clientSecret: env.FACEBOOK_CLIENT_SECRET, graphVersion: env.FACEBOOK_GRAPH_VERSION },
   },
@@ -26,9 +28,12 @@ const config = {
     liveKey: env.CRICKET_LIVE_API_KEY, liveAccess: env.CRICKET_LIVE_ACCESS || 't',
   },
   databasePath: env.DATABASE_PATH || './data/krikbuzz.sqlite',
-  admin: credentials('ADMIN'), fan: credentials('FAN'), publicOrigin: env.PUBLIC_ORIGIN,
+  admin: credentials('ADMIN'), fan: credentials('FAN'), publicOrigin,
   trustProxy: env.TRUST_PROXY_HOPS ? Number(env.TRUST_PROXY_HOPS) : false,
-  push: { publicKey: env.PUSH_PUBLIC_KEY, privateKey: env.PUSH_PRIVATE_KEY, subject: env.PUSH_SUBJECT },
+  push: {
+    provision: provisionPush, publicKey: env.PUSH_PUBLIC_KEY, privateKey: env.PUSH_PRIVATE_KEY,
+    subject: env.PUSH_SUBJECT || (provisionPush ? publicOrigin : undefined),
+  },
   ai: {
     key: env.AI_API_KEY, model: env.AI_MODEL,
     baseUrl: env.AI_BASE_URL || 'https://api.groq.com/openai/v1',

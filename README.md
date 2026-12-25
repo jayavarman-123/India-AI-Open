@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-Krikbuzz Live is a mobile-first cricket match centre. Follow the live India–Australia demo, predict the next over, chat with fans, and ask questions about the recorded match. The demo plays two innings of up to three overs and starts a new game under the same `demo` match ID. A fresh delivery arrives every 2.6 seconds.
+Krikbuzz Live is a mobile-first cricket match centre. Choose **Live demo** to follow India–Australia, predict the next over, chat with fans, and ask about the score. The demo plays two innings of up to three overs and starts a new game under the same `demo` match ID. A fresh delivery arrives every 2.6 seconds.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ npm ci
 npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000). To configure optional admin, fan, or AI settings, copy [`.env.example`](.env.example) to `.env` and fill in the relevant values before startup. Use `cp .env.example .env` in Bash or `Copy-Item .env.example .env` in PowerShell. The server creates the SQLite database under `data/` on first run.
+Open the [local live demo](http://localhost:3000/demo) or [international match centre](http://localhost:3000). To configure admin, fan, or AI settings, copy [`.env.example`](.env.example) to `.env` and fill in the relevant values before startup. Use `cp .env.example .env` in Bash or `Copy-Item .env.example .env` in PowerShell. The server creates the SQLite database under `data/` on first run.
 
 ### Test logins
 
@@ -55,11 +55,11 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | National teams and world rankings | Published India and Australia squad lists, confirmed XIs, benches, coaches, 20 automatically refreshed ICC ranking tables and international records. |
 | Ask the Match | Opens an answer dialog on the homepage and demo. Uses the latest cached ICC tables and the selected match’s published facts. |
 | Next-over predictions, over settlement, and live leaderboard | Implemented |
-| Live chat and a rolling limit of five submissions per 10 seconds | Implemented |
+| Live chat and a rolling limit of five submissions per fan per 10 seconds | Implemented. A match-wide limit caps fan-out bursts at 24 approved messages per 10 seconds. |
 | AI-assisted chat moderation, grounded Ask, delivery commentary, and three-highlight innings summaries | Enable with `AI_API_KEY` and `AI_MODEL`. Local rules and templates cover supported cases without a provider. |
 | Two-instance Redis fan-out | Optional gateway mode. The default deployment runs one node. |
-| Offline scorecard | PWA caches the application shell and latest synced scorecard. |
-| Wicket push notifications | Opt-in per device after configuring VAPID. Requires a compatible browser. |
+| Offline scorecard | PWA caches the demo scorecard and up to 20 previously opened international scorecards. |
+| Wicket push notifications | Opt-in per device. The Render Blueprint provisions a persistent VAPID identity. Requires a compatible browser. |
 | Voice Ask | Dictates into the existing question field in browsers with speech recognition. Review and send the text to Ask. |
 
 ## Email and social sign-in
@@ -102,7 +102,7 @@ The server checks the ICC's public ranking feed in the background every six hour
 
 ## Wicket alerts and voice input
 
-Generate a VAPID key pair locally with the installed dependency.
+The Render Blueprint generates and stores one VAPID identity on the same persistent disk as the subscriptions. Other hosts can set `PUSH_AUTOCONFIGURE=true` and supply `PUSH_SUBJECT` or a public HTTPS `PUBLIC_ORIGIN`. If you manage your own identity, generate a key pair privately with the installed dependency.
 
 ```sh
 npx web-push generate-vapid-keys --json
@@ -120,10 +120,10 @@ The server accepts an OpenAI-compatible chat-completions provider. Set `AI_BASE_
 
 | Use | Data sent to the provider | How the model output is used |
 | --- | --- | --- |
-| Delivery commentary | Batter, outcome, runs, legality, and two eligible lines | Selects one of the two facts-only lines. The delivery and local line publish immediately. |
+| Delivery commentary | Delivery outcome, runs, legality, and a restricted phrase list using a batter placeholder | Composes a line that must match the given facts and phrase list. The first delivery can publish with a local line while generation runs. Valid templates are stored and filled in from each later delivery. |
 | Ask the match | Demo questions when local intent matching needs help | Classifies a supported demo intent. Ranking answers and international match answers use stored records directly. |
 | Fan chat | The submitted message, after local screening | Returns `allow` or `block`. A verdict other than these two cannot approve a message. |
-| Innings summary | Three computed highlights | Chooses which highlight leads. All three come from the innings scorecard. |
+| Innings summary | Three computed highlights when a match situation first needs a lead | Chooses which highlight leads for that situation. All numbers come from the current innings scorecard. |
 
 Development used OpenAI Codex for implementation, documentation, and test authoring. Runtime provider configuration is independent of the coding assistant. Use the model provider's dashboard for production usage and billing.
 
@@ -139,9 +139,7 @@ The tests cover cricket scoring, API contracts, reconnect ordering, a local 50-c
 KRIKBUZZ_LIVE_URL=https://your-service.onrender.com node --test test/live.test.js
 ```
 
-In PowerShell, set `$env:KRIKBUZZ_LIVE_URL = "https://your-service.onrender.com"` first, then run `node --test test/live.test.js`. The URL check opens 50 anonymous sockets.
-
-For a manual walkthrough, open the app in two browser windows. Confirm the same delivery appears in both, disconnect one window across several deliveries, then reconnect and look for the missing balls in its feed. Create a fan account, predict the offered over, and watch the leaderboard after that over settles. Send chat from one window, then use Ask with “Who is the top scorer?” and an unrelated question. For the offline scorecard, open the app online until a score arrives. Open the Scorecard tab, take the browser offline, and reload to see the last synced scorecard.
+In PowerShell, set `$env:KRIKBUZZ_LIVE_URL = "https://your-service.onrender.com"` first, then run `node --test test/live.test.js`. The URL check opens 50 anonymous sockets. Set `KRIKBUZZ_REQUIRE_AI=1` for the same run to require observed LLM commentary.
 
 ## Run in Docker
 
@@ -170,7 +168,14 @@ For a production ingress, keep the public web app, REST routes, and `/ws` on one
 
 1. Open [Render](https://dashboard.render.com/), create a Blueprint from the GitHub repository, and use the checked-in [`render.yaml`](render.yaml).
 2. Review the paid compute and disk in the plan before applying it. The service runs in Singapore and stores SQLite under the attached `/var/data` disk. Render terminates TLS and forwards HTTPS and WebSocket upgrades to the same Node service. [Blueprint reference](https://render.com/docs/blueprint-spec), [persistent disks](https://render.com/docs/disks), [WebSockets](https://render.com/docs/websocket).
-3. Set provider and seed-account variables in the service environment as needed. Set `PUBLIC_ORIGIN` to the assigned HTTPS origin if you want the app to restrict browser WebSocket origins.
+3. Enter `AI_API_KEY` and `AI_MODEL` in the service's Environment page for LLM commentary and moderation. Set seed accounts there if desired. The endpoint defaults to Groq. Render supplies the generated HTTPS origin, which can be overridden with `PUBLIC_ORIGIN` if you add a custom domain. [Groq console](https://console.groq.com/keys) · [Render environment variables](https://render.com/docs/environment-variables).
 4. Open the assigned HTTPS URL in an incognito window. Check `/api/health`, verify that the delivery sequence advances, and test a reconnect before sharing the link.
+
+## Hackathon walkthrough
+
+1. Open `/demo` in two browser windows. Find the same delivery in both. Disconnect one window for several deliveries, then reconnect and check the feed for the missing balls.
+2. Create a fan account, predict the next over, and watch the leaderboard update. Send a respectful chat message from one window and confirm it appears in the other.
+3. Ask **Who is the top scorer?** and then ask for a fact outside the stored match data. Compare the answer with the scorecard. The same answer flow supports ICC rankings and published international matches from the homepage.
+4. Enable wicket alerts and leave the tab open until a wicket occurs. Open a scorecard while online, then reload offline to verify the saved scorecard. In a supported browser, use **Voice** to dictate a question, review the text, and send it.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, delivery ordering, and scale-out design.

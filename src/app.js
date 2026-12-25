@@ -4,7 +4,8 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createAI, localIntent, answerFromFacts } from './ai.js';
 import { createAuth, emailAddress, rateLimit, validPassword } from './auth.js';
-import { buckets, bucketFor, commentaryLines, delivery, maxOvers, predictionWindow, summaryLines, teams, topScorers } from './cricket.js';
+import { buckets, bucketFor, delivery, maxOvers, predictionWindow, summaryLines, teams, topScorers } from './cricket.js';
+import { createCommentary } from './commentary.js';
 import { createHub, replayPageSize, sequence } from './hub.js';
 import { createPushService } from './push.js';
 import { createEmailVerification } from './email-verification.js';
@@ -33,12 +34,14 @@ export async function createMatchServer({
   const { db, sql, transaction, readBall } = store;
   const auth = createAuth(store);
   const ai = createAI({ baseUrl: 'https://api.groq.com/openai/v1', ...aiConfig });
+  const commentary = createCommentary(store, ai);
 
   const verification = createEmailVerification(store, emailConfig);
   let push;
   let social;
   try {
     social = createSocial(store, auth, verification, socialConfig);
+    if (pushConfig?.provision && databasePath === ':memory:') throw new Error('Automatic push configuration requires a persistent SQLite file.');
     push = createPushService(store, pushConfig);
     for (const [role, config, name] of [['admin', admin, 'Demo Admin'], ['fan', fan, 'Demo Fan']]) {
       if (!config) continue;
@@ -63,6 +66,7 @@ export async function createMatchServer({
   const codeLimit = rateLimit(25, 60_000);
   const authLimit = rateLimit(20, 60_000);
   const chatLimit = rateLimit(5, 10_000);
+  const roomChatLimit = rateLimit(24, 10_000);
   const askLimit = rateLimit(15, 60_000);
   const predictLimit = rateLimit(30, 60_000);
   const pushLimit = rateLimit(15, 60_000);
@@ -109,44 +113,42 @@ export async function createMatchServer({
     relay?.publish(event);
   }
 
-  async function enrich(ball, lines, highlights) {
+  async function enrichCommentary(ball) {
+    const line = await commentary.generate(ball);
+    if (!line || stopping) return;
+    const commentarySource = 'llm';
+    sql('UPDATE balls SET commentary = ?, commentary_source = ? WHERE match_id = ? AND seq = ?')
+      .run(line, commentarySource, matchId, ball.seq);
+    if (latest.seq === ball.seq) latest = { ...latest, commentary: line, commentarySource };
+    broadcast({ type: 'commentary', seq: ball.seq, commentary: line, commentarySource });
+  }
+
+  async function enrichSummary(ball, highlights) {
     if (!ai.configured) return;
-    const [selected, lead] = await Promise.all([
-      ai.commentary(ball, lines), highlights ? ai.summary(highlights) : null,
-    ]);
-    if (stopping) return;
-    if (selected) {
-      const commentary = lines[selected === 'first' ? 0 : 1];
-      const commentarySource = 'llm';
-      sql('UPDATE balls SET commentary = ?, commentary_source = ? WHERE match_id = ? AND seq = ?')
-        .run(commentary, commentarySource, matchId, ball.seq);
-      if (latest.seq === ball.seq) latest = { ...latest, commentary, commentarySource };
-      broadcast({ type: 'commentary', seq: ball.seq, commentary, commentarySource });
-    }
-    if (lead) {
-      const index = ['scoreboard', 'batting', 'situation'].indexOf(lead);
-      const sorted = [highlights[index], ...highlights.filter((_, offset) => offset !== index)];
-      const summary = { innings: ball.innings, highlights: sorted, source: 'llm' };
-      sql('UPDATE innings_summaries SET highlights = ?, source = ? WHERE match_id = ? AND innings = ?')
-        .run(JSON.stringify(sorted), summary.source, matchId, ball.innings);
-      broadcast({ type: 'summary', summary });
-    }
+    const situation = !ball.score.chasing ? 'target_set'
+      : ball.score.runs >= ball.score.target ? 'chase_won'
+      : ball.score.target - ball.score.runs === 1 ? 'tie' : 'defended';
+    const lead = await ai.summary(highlights, situation);
+    if (!lead || stopping) return;
+    const index = ['scoreboard', 'batting', 'situation'].indexOf(lead);
+    const sorted = [highlights[index], ...highlights.filter((_, offset) => offset !== index)];
+    const summary = { innings: ball.innings, highlights: sorted, source: 'llm' };
+    sql('UPDATE innings_summaries SET highlights = ?, source = ? WHERE match_id = ? AND innings = ?')
+      .run(JSON.stringify(sorted), summary.source, matchId, ball.innings);
+    broadcast({ type: 'summary', summary });
   }
 
   function simulate() {
     const ball = delivery(latest, random);
-    const lines = commentaryLines(ball);
     const highlights = ball.ended ? summaryLines(ball.score) : null;
-    const commentarySource = 'rules';
-    ball.commentary = lines[0];
-    ball.commentarySource = commentarySource;
+    Object.assign(ball, commentary.line(ball));
     const settled = transaction(() => {
       sql('INSERT INTO balls VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(matchId, ball.seq, ball.innings, ball.over, ball.runs, JSON.stringify(ball), lines[0], commentarySource);
+        .run(matchId, ball.seq, ball.innings, ball.over, ball.runs, JSON.stringify(ball), ball.commentary, ball.commentarySource);
       cricket.record(ball);
       if (highlights) {
         sql('INSERT INTO innings_summaries VALUES (?, ?, ?, ?)')
-          .run(matchId, ball.innings, JSON.stringify(highlights), commentarySource);
+          .run(matchId, ball.innings, JSON.stringify(highlights), 'rules');
       }
       if (!ball.overComplete && !ball.ended) return 0;
       const actual = bucketFor(sql('SELECT SUM(runs) AS runs FROM balls WHERE match_id = ? AND innings = ? AND over = ?')
@@ -165,10 +167,13 @@ export async function createMatchServer({
     broadcast(ball);
     push.publish(ball);
     if (settled) broadcast({ type: 'leaderboard', leaderboard: leaderboard() });
-    if (highlights) broadcast({
-      type: 'summary', summary: { innings: ball.innings, highlights, source: commentarySource },
-    });
-    void enrich(ball, lines, highlights).catch(error => report('enrichment_failed', error));
+    if (highlights) {
+      broadcast({ type: 'summary', summary: { innings: ball.innings, highlights, source: 'rules' } });
+      void enrichSummary(ball, highlights).catch(error => report('summary_enrichment_failed', error));
+    }
+    if (ai.configured && ball.commentarySource === 'rules') {
+      void enrichCommentary(ball).catch(error => report('commentary_enrichment_failed', error));
+    }
     return ball;
   }
 
@@ -405,6 +410,7 @@ export async function createMatchServer({
     const decision = await ai.moderation(text);
     if (decision === 'block') return fail(res, 422, 'That message didn’t pass moderation.');
     if (decision !== 'allow') return fail(res, 503, 'Moderation is temporarily unavailable.');
+    if (limit(req, res, roomChatLimit, matchId)) return;
     const at = new Date().toISOString();
     const id = sql('INSERT INTO chat(match_id, user_id, text, at) VALUES(?, ?, ?, ?)')
       .run(matchId, req.user.id, text, at).lastInsertRowid;
@@ -452,7 +458,7 @@ export async function createMatchServer({
 
   const maintenance = setInterval(() => {
     const now = Date.now();
-    for (const limiter of [authLimit, codeLimit, chatLimit, askLimit, predictLimit, pushLimit, simulateLimit]) limiter.clean(now);
+    for (const limiter of [authLimit, codeLimit, chatLimit, roomChatLimit, askLimit, predictLimit, pushLimit, simulateLimit]) limiter.clean(now);
     try {
       auth.clean(now);
       verification.clean(now);
@@ -484,6 +490,7 @@ export async function createMatchServer({
       stopping = true;
       clearInterval(timer);
       clearInterval(maintenance);
+      commentary.stop();
       hub.stop();
       push.stop();
       international.stop();
