@@ -182,7 +182,6 @@ function renderFeed() {
     const detail = element('div', undefined, 'timeline-content');
     const description = element('div');
     const title = element('span', (outcomeNames[ball.outcome] ?? 'Delivery') + ' · ' + ball.batter, 'timeline-outcome');
-    if (ball.commentarySource === 'llm') title.append(element('span', 'AI', 'timeline-ai'));
     description.append(title, element('p', ball.commentary ?? 'Delivery recorded.', 'timeline-text'));
     detail.append(ballChip(ball), description);
     row.append(time, detail);

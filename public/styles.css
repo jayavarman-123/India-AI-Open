@@ -157,7 +157,6 @@ h1 span { color: #8793ae; font-weight: 600; }
 .timeline-content { display: flex; gap: 9px; align-items: start; min-width: 0; }
 .timeline-outcome { font-size: .78rem; font-weight: 780; display: block; margin-bottom: 2px; }
 .timeline-text { color: var(--muted); font-size: .79rem; overflow-wrap: anywhere; }
-.timeline-ai { color: #d0bcff; margin-left: 7px; font-size: .62rem; letter-spacing: .05em; text-transform: uppercase; }
 .empty { padding-block: 12px 17px; color: var(--muted); font-size: .82rem; }
 .scorecard, .summary, .board-content { padding: 0 17px 12px; }
 .scorecard h3 { padding-block: 7px; }
