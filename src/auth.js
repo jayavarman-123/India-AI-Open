@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 
 const derive = promisify(scrypt);
 const tokenHash = value => createHash('sha256').update(value).digest('hex');
-const sessionTime = 24 * 60 * 60 * 1000;
+export const sessionTime = 24 * 60 * 60 * 1000;
 const fakeSalt = randomBytes(16);
 
 export function emailAddress(value) {

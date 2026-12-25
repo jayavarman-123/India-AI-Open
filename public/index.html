@@ -24,7 +24,7 @@
         <a href="#leaderboard">Leaderboard</a>
         <a href="#fan-chat">Fan chat</a>
       </nav>
-      <div class="account">
+      <div class="account" id="account">
         <a class="button button-quiet hub-mobile-link" href="/cricket">Cricket hub</a>
         <button type="button" class="button button-quiet" id="admin-simulate" hidden>Simulate</button>
         <button type="button" class="button button-quiet" id="account-button">Sign in <span aria-hidden="true">↗</span></button>
@@ -95,13 +95,9 @@
           </section>
           <section id="score-panel" role="tabpanel" aria-labelledby="score-tab" tabindex="0" hidden>
             <div class="card-heading">
-              <div><h2>Batting scorecard</h2><p id="scorecard-caption">Waiting for the first delivery</p></div>
+              <div><h2>Scorecard</h2><p id="scorecard-caption">Waiting for the first delivery</p></div>
             </div>
-            <div class="scorecard" id="scorecard"><p class="empty">Batting figures will appear when play starts.</p></div>
-            <div class="summary" id="summary" hidden>
-              <h3 id="summary-title">Innings highlights</h3>
-              <ol id="summary-lines"></ol>
-            </div>
+            <div class="scorecard" id="scorecard"><p class="empty">Batting and bowling figures will appear when play starts.</p></div>
           </section>
           <section id="squad-panel" role="tabpanel" aria-labelledby="squad-tab" tabindex="0" hidden>
             <div class="card-heading"><div><h2>Squad</h2><p>Simulated match selection</p></div></div>
@@ -130,6 +126,7 @@
             <span class="small-badge" id="prediction-badge" hidden>Open</span>
           </div>
           <form id="prediction-form">
+            <p class="fine-print" id="prediction-bowler" hidden></p>
             <fieldset id="prediction-choices" disabled>
               <legend>How many runs in the next over?</legend>
               <div class="buckets">

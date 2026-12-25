@@ -82,6 +82,43 @@ test('email challenges enforce consent, attempt limits, cooldown, expiry and one
   assert.equal((await app.post(predictions, { innings: 1, over: 1, bucket: '0-5' }, verified.token)).status, 201);
 });
 
+test('browser session survives navigation, rotates on email verification and requires same-origin writes', async t => {
+  const mail = [];
+  const app = await start(t, { email: { send: message => { mail.push(message); } } });
+  const signup = await app.post('/api/auth/signup', fan, undefined, { Origin: app.origin });
+  const cookieFrom = response => {
+    const cookie = response.headers.get('set-cookie');
+    assert.match(cookie, /; Max-Age=86400;/i);
+    assert.match(cookie, /; Path=\/api;/i);
+    assert.match(cookie, /; HttpOnly; SameSite=Lax/i);
+    return cookie.split(';')[0];
+  };
+  const pendingCookie = cookieFrom(signup);
+  const pending = await signup.json();
+  const sessionPath = '/api/auth/session';
+  const pendingSession = await app.request(sessionPath, { headers: { Cookie: pendingCookie } });
+  assert.deepEqual(await pendingSession.json(), { user: pending.user, verificationRequired: true });
+  const browserPost = (path, cookie, body) => app.post(path, body, undefined, { Origin: app.origin, Cookie: cookie });
+
+  assert.equal((await browserPost('/api/auth/email/send', pendingCookie)).status, 200);
+  const verification = await browserPost('/api/auth/email/verify', pendingCookie, { code: mail[0].code });
+  const cookie = cookieFrom(verification);
+  assert.notEqual(cookie, pendingCookie);
+  assert.equal((await app.request(sessionPath, { headers: { Cookie: pendingCookie } })).status, 401);
+  const restored = await app.request(sessionPath, { headers: { Cookie: cookie } });
+  assert.equal(restored.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await restored.json(), { user: { ...pending.user, emailVerified: true }, verificationRequired: false });
+
+  const path = '/api/matches/demo/predictions';
+  const prediction = { innings: 1, over: 1, bucket: '0-5' };
+  assert.equal((await app.post(path, prediction, undefined, { Origin: 'https://elsewhere.example', Cookie: cookie })).status, 403);
+  assert.equal((await browserPost(path, cookie, prediction)).status, 201);
+  const logout = await browserPost('/api/auth/logout', cookie);
+  assert.equal(logout.status, 204);
+  assert.match(logout.headers.get('set-cookie'), /^krikbuzz_session=;/);
+  assert.equal((await app.request(sessionPath, { headers: { Cookie: cookie } })).status, 401);
+});
+
 test('social callbacks require browser-bound state, issue one handoff, and never auto-link an existing email', async t => {
   let address = 'social-fan@example.test';
   let subject = 'provider-identity-1';

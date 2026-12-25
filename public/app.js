@@ -1,23 +1,24 @@
 import { setupAlerts } from './engagement.js';
 import { setupAsk } from './ask.js';
 import { setupMatchTabs, showOvers, squadView } from './match-details.js';
-import { demoOverBall, demoOvers } from './over-data.js';
+import { demoBowling, demoOverBall, demoOvers } from './over-data.js';
+import { currentAccount } from './browser-account.js';
 
 const matchId = 'demo';
 const matchApi = '/api/matches/' + matchId;
 const $ = id => document.getElementById(id);
 const state = {
-  ball: null, balls: [], match: null, summary: null, connection: 'connecting',
+  ball: null, balls: [], match: null, connection: 'connecting',
   feedLoaded: false, chat: [], leaderboard: null, predictions: [], leaderboardVersion: 0,
   overGame: 0, overBalls: [], overLoaded: false,
 };
 const scoreCacheKey = 'krikbuzz-scorecard-v1';
-const accountKey = 'krikbuzz-account-v1';
 const outcomeNames = {
   W: 'Wicket', WD: 'Wide', NB: 'No-ball', 0: 'Dot ball',
   1: 'Single', 2: 'Two runs', 4: 'Four', 6: 'Six',
 };
-let session = readStorage(sessionStorage, accountKey);
+let session;
+let accountRequest;
 let socket;
 let reconnectTimer;
 let reconnectDelay = 500;
@@ -64,20 +65,18 @@ function toast(message) {
 }
 
 async function api(path, { method = 'GET', body, auth = false } = {}) {
-  const token = auth && session?.token;
+  const activeAccount = session;
   const headers = { Accept: 'application/json' };
   if (body) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = 'Bearer ' + token;
   const response = await fetch(path, { method, headers, body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(8000) });
   const data = response.status === 204 ? {} : await response.json();
   if (!response.ok) {
-    if (response.status === 401 && token && session?.token === token) {
+    if (response.status === 401 && auth && activeAccount && session === activeAccount) {
       setSession(null);
       toast('Your session ended. Sign in again to continue.');
     }
-    if (response.status === 403 && data.code === 'email_verification_required' && token && session?.token === token) {
-      writeStorage(sessionStorage, 'krikbuzz-email-pending-v1', { ...session, verificationRequired: true });
+    if (response.status === 403 && data.code === 'email_verification_required' && auth && session === activeAccount) {
       setSession(null);
       toast('Verify your email to use predictions, chat and alerts.');
     }
@@ -98,7 +97,7 @@ function saveScorecard() {
     snapshotTimeout = undefined;
     if (state.ball && initialized) {
       writeStorage(localStorage, scoreCacheKey, {
-        ball: state.ball, balls: state.balls, summary: state.summary, match: state.match,
+        ball: state.ball, balls: state.balls, match: state.match,
         overGame: state.overGame, overBalls: state.overBalls, overLoaded: state.overLoaded,
       });
     }
@@ -181,7 +180,8 @@ function renderFeed() {
     time.setAttribute('aria-label', 'Over ' + ball.over + ', delivery ' + ball.ball + (ball.legal ? '' : ', extra'));
     const detail = element('div', undefined, 'timeline-content');
     const description = element('div');
-    const title = element('span', (outcomeNames[ball.outcome] ?? 'Delivery') + ' · ' + ball.batter, 'timeline-outcome');
+    const matchup = ball.bowler ? ball.bowler + ' to ' + ball.batter : ball.batter;
+    const title = element('span', (outcomeNames[ball.outcome] ?? 'Delivery') + ' · ' + matchup, 'timeline-outcome');
     description.append(title, element('p', ball.commentary ?? 'Delivery recorded.', 'timeline-text'));
     detail.append(ballChip(ball), description);
     row.append(time, detail);
@@ -224,18 +224,44 @@ function battingTable(score) {
   return [caption, wrap];
 }
 
+function bowlingTable(score) {
+  const team = score.team === 'IND' ? 'Australia' : 'India';
+  const deliveries = state.overGame === score.game ? state.overBalls : [];
+  const figures = demoBowling(deliveries, score.innings);
+  const caption = element('h3', team + ' bowling');
+  if (!figures.length) {
+    return [caption, element('p', oversFetching ? 'Loading bowling figures…' : 'No bowling figures available yet.', 'empty')];
+  }
+  const wrap = element('div', undefined, 'table-wrap');
+  const table = element('table');
+  table.setAttribute('aria-label', team + ' bowling');
+  const head = table.createTHead().insertRow();
+  for (const heading of ['Bowler', 'Overs', 'Runs', 'Wickets']) {
+    const column = element('th', heading);
+    column.scope = 'col';
+    head.append(column);
+  }
+  const body = table.createTBody();
+  for (const stats of figures) {
+    const bowler = element('th', stats.name);
+    bowler.scope = 'row';
+    body.insertRow().append(bowler, element('td', stats.overs), element('td', stats.runs), element('td', stats.wickets));
+  }
+  wrap.append(table);
+  if (figures.reduce((total, row) => total + row.legal, 0) < score.legal ||
+      figures.reduce((total, row) => total + row.runs, 0) < score.runs) {
+    wrap.append(element('small', 'Figures cover deliveries with recorded bowler data.'));
+  }
+  return [caption, wrap];
+}
+
 function renderScorecard() {
   const score = state.ball?.score;
   $('scorecard-caption').textContent = score ? 'Match ' + score.game : 'Waiting for the first delivery';
   const innings = score ? [score.firstInnings, score].filter(Boolean) : [];
-  $('scorecard').replaceChildren(...(innings.length ? innings.flatMap(battingTable)
-    : [element('p', 'Batting figures will appear when play starts.', 'empty')]));
-  $('summary').hidden = !state.summary;
-  if (state.summary) {
-    $('summary-title').textContent = (state.summary.source === 'llm' ? 'AI innings highlights' : 'Innings highlights') +
-      ' · Match ' + Math.ceil(state.summary.innings / 2);
-    $('summary-lines').replaceChildren(...state.summary.highlights.map(line => element('li', line)));
-  }
+  $('scorecard').replaceChildren(...(innings.length
+    ? innings.flatMap(row => [...battingTable(row), ...bowlingTable(row)])
+    : [element('p', 'Batting and bowling figures will appear when play starts.', 'empty')]));
 }
 
 function renderLeaderboard() {
@@ -325,6 +351,10 @@ function renderPrediction() {
   $('prediction-window').textContent = window
     ? 'Match ' + Math.ceil(window.innings / 2) + ' · ' + (window.innings % 2 ? 'IND' : 'AUS') + ' over ' + window.over
     : 'Waiting for the next over';
+  const bowlingTeam = window && (window.innings % 2 ? 'AUS' : 'IND');
+  const bowler = state.match?.teams.find(team => team.code === bowlingTeam)?.bowlers?.[window.over - 1];
+  $('prediction-bowler').hidden = !bowler;
+  $('prediction-bowler').textContent = bowler ? 'Scheduled bowler · ' + bowler : '';
   $('prediction-choices').disabled = !window || !online || Boolean(saved) || predictionWorking;
   if (saved) {
     const choice = [...form.elements.bucket].find(option => option.value === saved.bucket);
@@ -333,7 +363,7 @@ function renderPrediction() {
   badge.hidden = !window || !online;
   badge.textContent = saved ? 'Entered' : 'Open';
   badge.dataset.state = saved ? 'saved' : 'open';
-  button.disabled = predictionWorking || !window || !online || Boolean(saved);
+  button.disabled = predictionWorking || Boolean(accountRequest) || !window || !online || Boolean(saved);
   button.textContent = predictionWorking ? 'Submitting…' : saved ? 'Prediction submitted'
     : session ? 'Submit prediction' : 'Sign in to predict';
 }
@@ -342,7 +372,7 @@ function renderMatch() {
   renderPending = false;
   renderHero();
   renderFeed();
-  renderScorecard();
+  if (!$('score-panel').hidden) renderScorecard();
   renderPrediction();
   if (state.match?.squads && displayedSquads !== state.match.squads) {
     displayedSquads = state.match.squads;
@@ -376,6 +406,7 @@ function renderOvers() {
 async function refreshOvers() {
   if (oversFetching || state.overLoaded || !navigator.onLine) return;
   oversFetching = true;
+  requestRender();
   $('demo-overs-retry').hidden = true;
   $('demo-overs').hidden = !state.overBalls.length;
   notice($('demo-overs-status'), 'Loading over history…');
@@ -392,6 +423,7 @@ async function refreshOvers() {
   } finally {
     oversFetching = false;
     $('demo-overs').hidden = false;
+    requestRender();
   }
 }
 
@@ -404,7 +436,6 @@ function requestRender() {
 function setSession(next) {
   session = next;
   state.predictions = [];
-  writeStorage(sessionStorage, accountKey, next);
   $('account-button').textContent = session ? 'Sign out · ' + session.user.name : 'Sign in ↗';
   $('admin-simulate').hidden = session?.user.role !== 'admin';
   $('chat-text').placeholder = session ? 'Write a message…' : 'Sign in to post a message';
@@ -412,12 +443,27 @@ function setSession(next) {
   renderPrediction();
 }
 
+function checkAccount() {
+  if (accountRequest || !navigator.onLine) return accountRequest;
+  accountRequest = currentAccount().then(account => {
+    const next = account?.verificationRequired ? null : account;
+    if (session?.user.id !== next?.user.id || session?.user.name !== next?.user.name) setSession(next);
+  }).catch(() => {}).finally(() => {
+    accountRequest = undefined;
+    $('account-button').disabled = false;
+    renderPrediction();
+  });
+  $('account-button').disabled = true;
+  renderPrediction();
+  return accountRequest;
+}
+
 async function refreshPredictions() {
-  const token = session?.token;
-  if (!token) return;
+  const activeAccount = session;
+  if (!activeAccount) return;
   try {
     const result = await api(matchApi + '/predictions', { auth: true });
-    if (session?.token === token) {
+    if (session === activeAccount) {
       state.predictions = result.predictions.toSorted((a, b) => b.innings - a.innings || b.over - a.over);
       renderPrediction();
     }
@@ -454,14 +500,6 @@ function mergeCommentary(balls) {
   if (freshest?.seq === state.ball?.seq) state.ball = freshest;
 }
 
-function updateSummary(next) {
-  if (!next || next.innings < (state.summary?.innings ?? 0)) return;
-  if (next.innings === state.summary?.innings && state.summary.source === 'llm') return;
-  state.summary = next;
-  requestRender();
-  saveScorecard();
-}
-
 function handleMessage(message, activeSocket) {
   switch (message.type) {
     case 'ball':
@@ -494,9 +532,6 @@ function handleMessage(message, activeSocket) {
       renderLeaderboard();
       void refreshPredictions();
       break;
-    case 'summary':
-      updateSummary(message.summary);
-      break;
     case 'ready':
       if (message.seq !== (state.ball?.seq ?? 0)) {
         activeSocket.close(4000, 'Incomplete replay');
@@ -504,11 +539,8 @@ function handleMessage(message, activeSocket) {
       }
       reconnectDelay = 500;
       setConnection('live');
-      if (!$('overs-panel').hidden) void refreshOvers();
+      if (!$('overs-panel').hidden || !$('score-panel').hidden) void refreshOvers();
       void refreshSidePanels();
-      void api('/api/matches').then(({ matches }) => {
-        updateSummary(matches.find(item => item.id === matchId)?.latestSummary);
-      }).catch(() => {});
       void api(matchApi + '/balls?limit=24').then(({ balls }) => {
         mergeCommentary(balls);
         requestRender();
@@ -567,7 +599,6 @@ async function bootstrap() {
     const match = matchResult.matches.find(item => item.id === matchId);
     if (!match) throw new Error('The demo match is unavailable.');
     state.match = match;
-    state.summary = match.latestSummary ?? null;
     state.balls = history.balls;
     const snapshot = match.latestBall;
     if (snapshot && snapshot.seq > (state.balls.at(-1)?.seq ?? 0)) state.balls.push(snapshot);
@@ -586,27 +617,31 @@ async function bootstrap() {
   }
 }
 
-function signIn() {
-  location.href = '/login?next=' + encodeURIComponent('/demo' + location.hash);
+function signIn(hash = location.hash) {
+  location.href = '/login?next=' + encodeURIComponent('/demo' + hash);
 }
 
 $('account-button').addEventListener('click', async () => {
+  if (accountRequest) await accountRequest;
   if (!session) {
     signIn();
     return;
   }
-  try { await api('/api/auth/logout', { method: 'POST', auth: true }); }
-  catch (error) { if (error.status !== 401) toast('Signed out on this device. Server sign-out could not be confirmed.'); }
-  finally { setSession(null); }
+  try {
+    await api('/api/auth/logout', { method: 'POST', auth: true });
+    setSession(null);
+  } catch (error) {
+    if (error.status !== 401) toast('Could not sign out. Try again.');
+  }
 });
 $('prediction-submit').addEventListener('click', event => {
   if (session) return;
   event.preventDefault();
-  signIn();
+  signIn('#predict');
 });
 $('prediction-form').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!session) return signIn();
+  if (!session) return signIn('#predict');
   const window = windowForBall();
   const bucket = new FormData(event.currentTarget).get('bucket');
   if (!window || !bucket || predictionWorking) return;
@@ -629,7 +664,8 @@ $('prediction-form').addEventListener('submit', async event => {
 
 $('chat-form').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!session) return signIn();
+  if (accountRequest) await accountRequest;
+  if (!session) return signIn('#fan-chat');
   const input = $('chat-text');
   const text = input.value.trim();
   if (!text) return input.focus();
@@ -662,6 +698,10 @@ $('admin-simulate').addEventListener('click', async event => {
 });
 
 setupMatchTabs($('demo-detail-tabs'), id => {
+  if (id === 'score-tab') {
+    renderScorecard();
+    void refreshOvers();
+  }
   if (id !== 'overs-tab') return;
   renderOvers();
   void refreshOvers();
@@ -673,8 +713,11 @@ if (saved?.ball && Array.isArray(saved.balls)) {
   Object.assign(state, saved, { feedLoaded: true });
   renderMatch();
 }
-setSession(session?.token && session.user ? session : null);
+setSession(null);
+void checkAccount();
+window.addEventListener('focus', checkAccount);
 window.addEventListener('online', () => {
+  void checkAccount();
   clearTimeout(reconnectTimer);
   if (initialized) connect();
   else void bootstrap();

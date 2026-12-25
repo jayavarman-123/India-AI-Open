@@ -24,7 +24,7 @@ Public signup creates a fan account. Startup provisions configured test accounts
 
 ## API contract
 
-The public feed can be read without an account. Send `Authorization: Bearer <token>` with predictions, chat posts, and admin simulation. Over numbers are one-based. Innings numbers and ball sequence numbers keep increasing as the demo loops.
+The public feed can be read without an account. API clients send `Authorization: Bearer <token>` with predictions, chat posts, and admin simulation. The browser restores its session across tabs on the same site through `GET /api/auth/session`. Over numbers are one-based. Innings numbers and ball sequence numbers keep increasing as the demo loops.
 
 | Method | Route | Request or cursor | Response |
 | --- | --- | --- | --- |

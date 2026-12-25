@@ -88,7 +88,7 @@ function cookieValue(header, name) {
 
 export function createSocial({ sql }, auth, email, {
   origin: originValue, google, facebook, providers: supplied,
-} = {}) {
+} = {}, sessionFor) {
   const parsed = originValue ? URL.parse(originValue) : null;
   const loopback = parsed?.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
   const origin = parsed && parsed.origin === originValue && (parsed.protocol === 'https:' || loopback) ? parsed : null;
@@ -122,7 +122,6 @@ export function createSocial({ sql }, auth, email, {
     return res.redirect(303, '/login?' + query);
   };
   const callbackUrl = provider => new URL('/api/auth/social/' + provider + '/callback', origin);
-  const signInResponse = user => ({ ...auth.issue(user), verificationRequired: email.enabled && !user.email_verified_at });
 
   router.get('/:provider/start', async (req, res) => {
     const { provider } = req.params;
@@ -191,7 +190,7 @@ export function createSocial({ sql }, auth, email, {
       .get(digest(handoff), Date.now());
     res.clearCookie('krikbuzz_handoff', { ...cookie, sameSite: 'strict' });
     if (!row) return res.status(401).json({ error: 'This sign-in attempt expired.' });
-    res.json(signInResponse(auth.byId(row.user_id)));
+    res.json(sessionFor(auth.byId(row.user_id), req, res));
   });
 
   return {

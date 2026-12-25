@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { answerFromFacts, createAI, localIntent } from '../src/ai.js';
 import { bucketFor, commentaryLines, delivery, predictionWindow, summaryLines, topScorers } from '../src/cricket.js';
+import { demoBowling, demoOverBall } from '../public/over-data.js';
 
 const bowl = (last, roll) => delivery(last, () => roll);
 
@@ -28,6 +29,24 @@ test('strike rotates on an odd run and at the over boundary', () => {
   assert.equal(last.overComplete, true);
   assert.equal(last.score.overs, '1.0');
   assert.equal(bowl(last, .25).batter, single.batter);
+});
+
+test('scorecard bowling charges extras, counts legal balls and separates innings', () => {
+  const balls = [];
+  let last;
+  for (const roll of [.02, .08, .8, .15, ...Array(16).fill(.25), .15, .8]) {
+    last = bowl(last, roll);
+    balls.push(demoOverBall(last));
+  }
+  assert.deepEqual(demoBowling(balls, 1), [
+    { name: 'M. Starc', legal: 6, overs: '1.0', runs: 6, wickets: 1 },
+    { name: 'P. Cummins', legal: 6, overs: '1.0', runs: 0, wickets: 0 },
+    { name: 'J. Hazlewood', legal: 6, overs: '1.0', runs: 0, wickets: 0 },
+  ]);
+  assert.deepEqual(demoBowling(balls, 2), [
+    { name: 'J. Bumrah', legal: 2, overs: '0.2', runs: 4, wickets: 1 },
+  ]);
+  assert.deepEqual(demoBowling([{ ...balls[0], bowler: undefined }], 1), []);
 });
 
 test('completed two-innings games loop with a continuous sequence and unique prediction keys', () => {

@@ -158,7 +158,7 @@ h1 span { color: #8793ae; font-weight: 600; }
 .timeline-outcome { font-size: .78rem; font-weight: 780; display: block; margin-bottom: 2px; }
 .timeline-text { color: var(--muted); font-size: .79rem; overflow-wrap: anywhere; }
 .empty { padding-block: 12px 17px; color: var(--muted); font-size: .82rem; }
-.scorecard, .summary, .board-content { padding: 0 17px 12px; }
+.scorecard, .board-content { padding: 0 17px 12px; }
 .scorecard h3 { padding-block: 7px; }
 .table-wrap { overflow-x: auto; margin-bottom: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: .8rem; text-align: left; }
@@ -167,8 +167,7 @@ td, th { border-top: 1px solid var(--border); padding: 8px 4px; white-space: now
 td:not(:first-child), th:not(:first-child) { text-align: right; }
 td:first-child, th:first-child { white-space: normal; }
 .scorecard small { color: var(--muted); }
-.summary ol { margin-top: 5px; padding-left: 19px; color: var(--muted); font-size: .82rem; }
-.summary li { padding-block: 4px; }
+#prediction-bowler { margin: 0 0 10px; }
 .board-content .rank-name { display: flex; align-items: baseline; gap: 8px; }
 .rank-name span { color: var(--muted); min-width: 1.4rem; font-variant-numeric: tabular-nums; }
 .board-content .rank-points { color: var(--mint); font-weight: 800; }

@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createAI, groundedIntent, answerFromFacts } from './ai.js';
-import { createAuth, emailAddress, rateLimit, validPassword } from './auth.js';
+import { createAuth, emailAddress, publicUser, rateLimit, sessionTime, validPassword } from './auth.js';
 import { buckets, bucketFor, delivery, maxOvers, predictionWindow, summaryLines, teams, topScorers } from './cricket.js';
 import { createCommentary } from './commentary.js';
 import { createHub, replayPageSize, sequence } from './hub.js';
@@ -42,7 +42,7 @@ export async function createMatchServer({
   let push;
   let social;
   try {
-    social = createSocial(store, auth, verification, socialConfig);
+    social = createSocial(store, auth, verification, socialConfig, sessionFor);
     if (pushConfig?.provision && databasePath === ':memory:') throw new Error('Automatic push configuration requires a persistent SQLite file.');
     push = createPushService(store, pushConfig);
     for (const [role, config, name] of [['admin', admin, 'Demo Admin'], ['fan', fan, 'Demo Fan']]) {
@@ -179,8 +179,27 @@ export async function createMatchServer({
     return ball;
   }
 
+  function sameOrigin(req) {
+    const origin = req.get('origin');
+    return Boolean(origin && (origin === publicOrigin || origin === req.protocol + '://' + req.get('host')));
+  }
+
+  const cookieName = 'krikbuzz_session';
+  const cookieOptions = req => ({
+    httpOnly: true, sameSite: 'lax', secure: req.secure || publicOrigin?.startsWith('https:') === true, path: '/api',
+  });
+  const saveBrowserSession = (req, res, token) => {
+    res.cookie(cookieName, token, { ...cookieOptions(req), maxAge: sessionTime });
+  };
+
   function identify(req, res, next) {
-    req.user = auth.lookup(req.get('authorization'));
+    const cookie = /(?:^|;\s*)krikbuzz_session=([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.get('cookie') ?? '')?.[1];
+    const header = req.get('authorization');
+    if (header === undefined && cookie && !['GET', 'HEAD'].includes(req.method) && !sameOrigin(req)) {
+      return fail(res, 403, 'This request must come from Krikbuzz.');
+    }
+    req.sessionHeader = header ?? (cookie ? 'Bearer ' + cookie : undefined);
+    req.user = auth.lookup(req.sessionHeader);
     if (!req.user) return fail(res, 401, 'Sign in to continue.');
     next();
   }
@@ -194,8 +213,14 @@ export async function createMatchServer({
     });
   }
 
-  function sessionFor(user) {
-    return { ...auth.issue(user), verificationRequired: verification.enabled && !user.email_verified_at };
+  function sessionDetails(user) {
+    return { user: publicUser(user), verificationRequired: verification.enabled && !user.email_verified_at };
+  }
+
+  function sessionFor(user, req, res) {
+    const session = { ...auth.issue(user), ...sessionDetails(user) };
+    if (sameOrigin(req)) saveBrowserSession(req, res, session.token);
+    return session;
   }
 
   function limit(req, res, limiter, key) {
@@ -229,6 +254,13 @@ export async function createMatchServer({
     emailVerification: verification.enabled, localMailbox: verification.local, providers: social.providers,
     socialSignIn: { origin: social.origin, statuses: social.statuses },
   }));
+  app.get('/api/auth/session', identify, (req, res) => res.json(sessionDetails(req.user)));
+  app.post('/api/auth/session', identify, (req, res) => {
+    const header = req.get('authorization');
+    if (!header || !sameOrigin(req)) return fail(res, 403, 'This request must come from Krikbuzz.');
+    saveBrowserSession(req, res, header.slice(7));
+    res.json(sessionDetails(req.user));
+  });
   app.use('/api/auth/social', (req, res, next) => {
     if (!limit(req, res, authLimit)) next();
   }, social.router);
@@ -248,8 +280,8 @@ export async function createMatchServer({
     if (result === 'locked') return fail(res, 429, 'Too many guesses. Request a new code.');
     if (result !== 'verified') return fail(res, 400, 'Enter the correct six-digit code.');
     const updated = auth.byId(req.user.id);
-    const session = sessionFor(updated);
-    auth.revoke(req.get('authorization'));
+    const session = sessionFor(updated, req, res);
+    auth.revoke(req.sessionHeader);
     res.json(session);
   });
 
@@ -261,7 +293,7 @@ export async function createMatchServer({
     if (!email || !validPassword(password) || !name) return fail(res, 400, 'Enter an email, a name, and a password of 10–128 characters.');
     const user = await auth.add(email, password, name);
     if (!user) return fail(res, 409, 'An account already exists for that email.');
-    res.status(201).json(sessionFor(user));
+    res.status(201).json(sessionFor(user, req, res));
   });
   app.post('/api/auth/login', async (req, res) => {
     if (limit(req, res, authLimit)) return;
@@ -270,10 +302,11 @@ export async function createMatchServer({
     if (!email || !validPassword(password, 1)) return fail(res, 401, 'Email or password is incorrect.');
     const user = await auth.check(email, password);
     if (!user) return fail(res, 401, 'Email or password is incorrect.');
-    res.json(sessionFor(user));
+    res.json(sessionFor(user, req, res));
   });
   app.post('/api/auth/logout', identify, (req, res) => {
-    auth.revoke(req.get('authorization'));
+    auth.revoke(req.sessionHeader);
+    res.clearCookie(cookieName, cookieOptions(req));
     res.status(204).end();
   });
 
@@ -309,7 +342,7 @@ export async function createMatchServer({
   app.get('/api/matches', (_req, res) => {
     const summary = sql('SELECT * FROM innings_summaries WHERE match_id = ? ORDER BY innings DESC LIMIT 1').get(matchId);
     res.json({ matches: [{
-      id: matchId, status: 'live', teams: teams.map(({ code, name }) => ({ code, name })),
+      id: matchId, status: 'live', teams: teams.map(({ code, name, bowlers }) => ({ code, name, bowlers })),
       squads: simulatorSquads,
       maxOvers, latestBall: latest ?? null, predictionWindow: predictionWindow(latest),
       latestSummary: summaryFromRow(summary), aiEnabled: ai.configured,

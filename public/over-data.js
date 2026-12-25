@@ -37,3 +37,18 @@ export function demoOvers(deliveries) {
     team, overDetails: [...overs].map(([number, balls]) => summarizeOver(number, balls)),
   }));
 }
+
+export function demoBowling(deliveries, innings) {
+  const figures = new Map();
+  for (const ball of deliveries) {
+    if (ball.innings !== innings || !ball.bowler) continue;
+    if (!figures.has(ball.bowler)) figures.set(ball.bowler, { name: ball.bowler, legal: 0, runs: 0, wickets: 0 });
+    const bowler = figures.get(ball.bowler);
+    bowler.legal += Number(ball.legal);
+    bowler.runs += ball.runs;
+    bowler.wickets += ball.wickets;
+  }
+  return [...figures.values()].map(stats => ({
+    ...stats, overs: Math.floor(stats.legal / 6) + '.' + stats.legal % 6,
+  }));
+}

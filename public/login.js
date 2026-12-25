@@ -1,8 +1,7 @@
 import { safeAccountReturn } from './account-return.js';
+import { currentAccount } from './browser-account.js';
 
 const $ = id => document.getElementById(id);
-const accountKey = 'krikbuzz-account-v1';
-const pendingKey = 'krikbuzz-email-pending-v1';
 const returnKey = 'krikbuzz-auth-return-v1';
 const params = new URLSearchParams(location.search);
 const requested = params.get('next');
@@ -15,10 +14,6 @@ let pending;
 let resendUntil = 0;
 let resendTimer;
 
-try {
-  pending = JSON.parse(sessionStorage.getItem(pendingKey));
-} catch {}
-
 function notice(message = '', error = false) {
   const target = $('account-feedback');
   target.hidden = !message;
@@ -26,14 +21,13 @@ function notice(message = '', error = false) {
   target.textContent = message;
 }
 
-async function request(path, { body, token, method = 'POST' } = {}) {
+async function request(path, { body, method = 'POST' } = {}) {
   const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = 'Bearer ' + token;
   const response = await fetch('/api/auth/' + path, {
     method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(16_000),
   });
-  const payload = await response.json();
+  const payload = response.status === 204 ? {} : await response.json();
   if (!response.ok) {
     const error = new Error(payload.error || 'Could not complete the request. Try again.');
     error.status = response.status;
@@ -83,18 +77,18 @@ function updateResend() {
 async function sendCode() {
   if (!pending || $('resend').disabled) return;
   $('resend').disabled = true;
-  const token = pending.token;
+  const attempt = pending;
   try {
-    const result = await request('email/send', { token });
-    if (pending?.token !== token) return;
+    const result = await request('email/send');
+    if (pending !== attempt) return;
     if (result.status === 'verified') {
-      return complete(await request('email/verify', { token, body: { code: '' } }));
+      return complete(await request('email/verify', { body: { code: '' } }));
     }
     resendUntil = Date.now() + result.retryAfter * 1000;
     notice(options.localMailbox ? 'Code created in the local email preview.' : 'Verification code sent.');
     $('verify-form').elements.code.focus();
   } catch (error) {
-    if (pending?.token !== token) return;
+    if (pending !== attempt) return;
     if (error.status === 401) {
       resetVerification();
       notice('Your verification session expired. Sign in again to get a code.', true);
@@ -103,21 +97,18 @@ async function sendCode() {
     resendUntil = Date.now() + (error.retryAfter ?? 0) * 1000;
     notice(error.message || 'The verification service is unavailable.', true);
   } finally {
-    if (pending?.token === token) updateResend();
+    if (pending === attempt) updateResend();
   }
 }
 
 async function complete(result) {
   if (result.verificationRequired) {
     pending = result;
-    sessionStorage.setItem(pendingKey, JSON.stringify(result));
     showMode('verify');
     await sendCode();
     return;
   }
-  sessionStorage.removeItem(pendingKey);
   sessionStorage.removeItem(returnKey);
-  sessionStorage.setItem(accountKey, JSON.stringify(result));
   location.replace(next);
 }
 
@@ -154,12 +145,12 @@ $('verify-form').addEventListener('submit', async event => {
   const submit = form.querySelector('button[type=submit]');
   if (!pending || submit.disabled) return;
   submit.disabled = true;
-  const token = pending.token;
+  const attempt = pending;
   try {
-    const result = await request('email/verify', { token, body: { code: form.elements.code.value.trim() } });
-    if (pending?.token === token) await complete(result);
+    const result = await request('email/verify', { body: { code: form.elements.code.value.trim() } });
+    if (pending === attempt) await complete(result);
   } catch (error) {
-    if (pending?.token !== token) return;
+    if (pending !== attempt) return;
     if (error.status === 401) {
       resetVerification();
       notice('Your verification session expired. Sign in again to get a code.', true);
@@ -173,17 +164,24 @@ $('verify-form').addEventListener('submit', async event => {
 $('resend').addEventListener('click', () => { void sendCode(); });
 function resetVerification() {
   pending = undefined;
-  sessionStorage.removeItem(pendingKey);
   resendUntil = 0;
   updateResend();
   showMode('login');
   $('credentials').elements.email.focus();
 }
 
-$('restart').addEventListener('click', () => {
-  const token = pending?.token;
-  if (token) void fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
-  resetVerification();
+$('restart').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await request('logout');
+    resetVerification();
+  } catch (error) {
+    if (error.status === 401) resetVerification();
+    else notice('Could not sign out. Try again.', true);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 async function initialize() {
@@ -220,9 +218,16 @@ async function initialize() {
     }
     return;
   }
-  if (pending?.token && pending?.user?.email) {
-    showMode('verify');
-    return;
+  if (!social) {
+    try {
+      const account = await currentAccount();
+      if (account?.verificationRequired) {
+        pending = account;
+        showMode('verify');
+        return;
+      }
+      if (account) return complete(account);
+    } catch {}
   }
   showMode('login');
   const messages = {

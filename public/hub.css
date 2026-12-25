@@ -8,9 +8,7 @@
 .feed-indicator span { display: inline-block; background: #80e1a7; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; }
 .feed-indicator[data-delayed="true"] span { background: #e6b858; }
 .feed-indicator p { font-size: .73rem; overflow-wrap: anywhere; }
-.international-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
-.international-nav a { border: 1px solid #38465a; background: #131c2c; padding: 5px 8px; border-radius: 7px; font-size: .79rem; }
-.international-nav a:hover, .international-footer a:hover { color: var(--mint); }
+.international-footer a:hover { color: var(--mint); }
 .international-board h2 { font-size: 1.18rem; }
 .section-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .match-tabs, .match-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }

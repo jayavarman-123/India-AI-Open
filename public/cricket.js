@@ -1,6 +1,7 @@
 import { $, dateLabel, element, formatNames } from './reference-ui.js';
 import { setupAsk } from './ask.js';
 import { setupMatchTabs, showOvers, squadView } from './match-details.js';
+import { currentAccount } from './browser-account.js';
 
 const divisions = { mens: 'Men’s', womens: 'Women’s' };
 const statuses = {
@@ -115,19 +116,22 @@ function renderList(force = false) {
   else message.textContent = phase === 'results' ? 'No recent international results are available.' : 'No fixtures are available in this schedule window.';
 }
 
-function renderFreshness(offline) {
-  const { calendar, archive, live, liveConfigured } = data.status;
-  const times = [calendar.updatedAt, archive.updatedAt, liveConfigured ? live.updatedAt : null].filter(Boolean);
-  const last = times.sort().at(-1);
-  $('feed-indicator').dataset.delayed = String(offline || calendar.stale);
-  if (offline) {
-    $('source-status').textContent = last ? 'Offline copy · synced ' + timeFormat.format(new Date(last)) : 'Offline copy';
-    return;
-  }
-  $('source-status').textContent = last
-    ? (calendar.stale ? 'Schedule refresh delayed · last sync ' : 'Last source sync ') + timeFormat.format(new Date(last))
-    : 'Waiting for the first source sync';
+function showFeedStatus(message) {
+  $('feed-indicator').hidden = !message;
+  $('feed-indicator').dataset.delayed = 'true';
+  $('source-status').textContent = message;
 }
+
+async function renderAccountLink() {
+  try {
+    const account = await currentAccount();
+    const link = $('hub-account');
+    const signedIn = account && !account.verificationRequired;
+    link.textContent = signedIn ? 'My account' : account ? 'Verify email' : 'Sign in';
+    link.href = signedIn ? '/demo#account' : '/login';
+  } catch {}
+}
+window.addEventListener('pageshow', renderAccountLink);
 
 function table(headers, rows, name) {
   const scroll = element('div', undefined, 'score-table');
@@ -300,15 +304,14 @@ async function load() {
     const changed = key !== lastFeed;
     data = fresh;
     if (!explicitFilter && !data.results.length && data.live.length) phase = 'live';
+    showFeedStatus(offline ? 'Offline copy' : data.status.calendar.stale ? 'Schedule refresh delayed' : '');
     if (changed) {
       lastFeed = key;
-      renderFreshness(offline);
       renderList();
     }
     if (selected) await loadDetails(selected, $('match-detail').hidden);
   } catch {
-    $('feed-indicator').dataset.delayed = 'true';
-    $('source-status').textContent = 'Could not reach the match feed.';
+    showFeedStatus('Could not reach the match feed.');
     if (!data) {
       $('match-state').hidden = false;
       $('match-state').textContent = 'Match data is temporarily unavailable.';
