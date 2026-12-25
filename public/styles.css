@@ -203,8 +203,10 @@ input::placeholder { color: #929fb6; }
 .ask-dialog { inset: 0; margin: auto; padding: 0; width: min(560px, calc(100% - 28px)); max-height: calc(100% - 28px); background: var(--card); color: var(--ink); border: 1px solid #7564a0; border-radius: 16px; box-shadow: 0 24px 70px #0009; }
 .ask-dialog::backdrop { background: #070a12df; }
 .ask-dialog-content { display: grid; gap: 12px; padding: clamp(13px, 4vw, 24px); }
-.ask-dialog-content button { justify-self: end; }
-.ask-dialog-content [data-record-source] { justify-self: start; }
+.ask-dialog-content > button { justify-self: end; }
+.record-source-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.record-source-actions:not(:has(:not([hidden]))) { display: none; }
+.record-source-status { color: var(--muted); font-size: .83rem; }
 .ask-dialog-content p { color: #ede7ff; font-size: clamp(1.15rem, 4vw, 1.65rem); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 .chat-log { overflow: auto; max-height: 180px; scrollbar-color: #46516b transparent; padding-inline: 1px; margin-bottom: 8px; }
 .chat-item { padding-block: 6px; border-top: 1px solid var(--border); font-size: .8rem; overflow-wrap: anywhere; }

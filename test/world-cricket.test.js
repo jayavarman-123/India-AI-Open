@@ -110,6 +110,55 @@ test('reference pages and number-one answers share the verified snapshot', async
   }
 });
 
+test('Ask checks approved ICC sources on demand and reports disagreements', async t => {
+  let fetches = 0;
+  const app = await createMatchServer({
+    autoSimulate: false,
+    records: {
+      async fetcher(url) {
+        assert.equal(url.hostname, 'www.icc-cricket.com');
+        fetches++;
+        if (url.pathname.includes('gill-hails-kohli')) {
+          return new Response('<article><p>Kohli scored his 57th in ODI cricket.</p></article>');
+        }
+        assert.match(url.pathname, /hall-of-famer-sachin-tendulkar$/);
+        return new Response('<article><p>Tendulkar led in ODIs (18,420 runs).</p><p>Unrelated number: 18,426.</p></article>');
+      },
+    },
+  });
+  app.server.listen(0, '127.0.0.1');
+  t.after(() => app.stop());
+  await once(app.server, 'listening');
+  const base = 'http://127.0.0.1:' + app.server.address().port;
+  const ask = async (route, question, checkSource) => {
+    const response = await fetch(base + route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, checkSource }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const question = 'Most ODI hundreds?';
+  const standard = await ask('/api/international/ask', question, false);
+  assert.equal(standard.publisherCheckAvailable, true);
+  assert.equal(standard.publisherCheck, undefined);
+  assert.equal(fetches, 0);
+  const checked = await ask('/api/international/ask', question, true);
+  assert.equal(checked.answer, standard.answer);
+  assert.equal(checked.publisherCheck.status, 'confirmed');
+  assert.equal(checked.publisherCheck.figure, 57);
+  assert.match(checked.publisherCheck.source, /^https:\/\/www\.icc-cricket\.com\//);
+  const repeat = await ask('/api/matches/demo/ask', question, true);
+  assert.deepEqual(repeat.publisherCheck, checked.publisherCheck);
+  assert.equal(fetches, 1);
+  const different = await ask('/api/international/ask', 'Who has the most ODI runs?', true);
+  assert.match(different.answer, /18,426/);
+  assert.equal(different.publisherCheck.status, 'different');
+  assert.equal(different.publisherCheck.figure, 18420);
+  const unlisted = await ask('/api/international/ask', 'Who hit the most ODI sixes?', true);
+  assert.equal(unlisted.publisherCheckAvailable, undefined);
+  assert.equal(fetches, 2);
+});
+
 test('refreshes ICC ranking answers and restores the last good tables after restart', async () => {
   const store = openStore(':memory:');
   const config = {

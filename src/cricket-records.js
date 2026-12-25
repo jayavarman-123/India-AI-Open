@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'parse5';
 import { attribute, tableRows, walk, wikiEndpoint, wikiPage, words } from './international-calendar.js';
 import { getBytes } from './international-feed.js';
+import { createRecordVerifier } from './record-verification.js';
 
 const fallback = new URL('./reference/records.json', import.meta.url);
 const day = 24 * 60 * 60 * 1000;
@@ -160,7 +161,7 @@ function describe(group, row) {
   return row.name + ' — ' + row.value + ' ' + unit;
 }
 
-export function answerRecord(catalog, question) {
+export function answerRecord(catalog, question, present = ({ result }) => result) {
   const query = question.toLowerCase().replace(/[’']/g, '').replace(/[‐‑–—]/g, '-');
   if (/\b(?:this match|this innings|last over|today|forecast|predict|probability)\b/.test(query)) return null;
   const requested = Object.entries({ test: /\btests?\b/, odi: /\b(?:w?odis?|one[ -]day)\b/, t20i: /\b(?:w?t20i?s?|twenty20)\b/ })
@@ -200,15 +201,17 @@ export function answerRecord(catalog, question) {
     : candidates.filter(row => row.rank === candidates[0]?.rank).slice(0, 10);
   const heading = title[0].toUpperCase() + title.slice(1) + ' · ' + group.title.toLowerCase();
   const suffix = teams.length === 1 && !matches.length ? ' (among listed ' + teams[0] + ' entries)' : '';
-  return {
+  const result = {
     answer: heading + suffix + ': ' + rows.map(row => describe(group, row)).join('; ') + '.',
     source: group.source, capturedAt: group.capturedAt ?? scope.capturedAt,
   };
+  return present({ result, division, format, metric, rows });
 }
 
 export function createRecordCatalog(store, { enabled = false, fetcher = fetch, now = Date.now } = {}) {
   const bundled = JSON.parse(readFileSync(fallback, 'utf8'));
   const catalog = new Map(bundled.map(scope => [scope.division + '-' + scope.format, scope]));
+  const verifier = createRecordVerifier({ fetcher, now });
   let stopped = false;
   let timer;
   if (enabled && store) {
@@ -255,6 +258,13 @@ export function createRecordCatalog(store, { enabled = false, fetcher = fetch, n
   return {
     stop() { stopped = true; clearTimeout(timer); },
     get scopes() { return [...catalog.values()]; },
-    answer(question) { return answerRecord([...catalog.values()], question); },
+    answer(question, checkSource = false) {
+      return answerRecord([...catalog.values()], question, record => {
+        if (!verifier.supported(record)) return record.result;
+        const result = { ...record.result, publisherCheckAvailable: true };
+        if (!checkSource) return result;
+        return verifier.check(record).then(publisherCheck => ({ ...result, publisherCheck }));
+      });
+    },
   };
 }

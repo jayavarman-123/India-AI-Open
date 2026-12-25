@@ -342,14 +342,14 @@ export async function createMatchServer({
     if (!match) return fail(res, 404, 'Match not found.');
     res.json({ ...match, squads: matchSquads(match) });
   });
-  app.post(['/api/international/ask', '/api/international/:id/ask'], (req, res) => {
+  app.post(['/api/international/ask', '/api/international/:id/ask'], async (req, res) => {
     if (limit(req, res, askLimit)) return;
     const question = inputText(req.body?.question, 300);
     if (!question) return fail(res, 400, 'Enter a question of 1–300 characters.');
     const id = req.params.id;
     const match = id && internationalId.test(id) ? international.match(id) : null;
     if (id && !match) return fail(res, 404, 'Match not found.');
-    const record = records.answer(question);
+    const record = await records.answer(question, req.body?.checkSource === true);
     if (record) return res.json(record);
     const answer = reference.answer(question) ?? (match
       ? answerInternationalMatch(question, match)
@@ -484,7 +484,7 @@ export async function createMatchServer({
     if (limit(req, res, askLimit)) return;
     const question = inputText(req.body?.question, 300);
     if (!question) return fail(res, 400, 'Enter a question of 1–300 characters.');
-    const record = records.answer(question);
+    const record = await records.answer(question, req.body?.checkSource === true);
     if (record) return res.json(record);
     const worldAnswer = reference.answer(question);
     if (worldAnswer) return res.json({ answer: worldAnswer });

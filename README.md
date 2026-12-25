@@ -111,6 +111,8 @@ Select a match and choose **Ask about this match** to ask for the result, inning
 
 **World records** on `/rankings` has its own competition, format, and metric selectors. The bundled edition includes 567 published record entries across men’s and women’s Tests, ODIs, and T20Is. Ask supports questions such as “Most ODI hundreds?”, “Top 3 Test wicket-takers”, and “How many ODI hundreds has Kohli scored?” It links to the table behind each answer. Tables have different depths, so questions about players or splits outside the published rows may be unanswered.
 
+For selected records, choose **Check with ICC** in the answer dialog to compare the figure against an identified ICC publication. The check only reports agreement when the publisher's text contains the matching number in context. A disagreement or unavailable report leaves the record table accessible.
+
 The normalized record tables are adapted from the Wikipedia contributors’ [cricket record lists](https://en.wikipedia.org/wiki/Lists_of_cricket_records) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The server refreshes each of the six editions daily and keeps the last good table through source failures. Set `CRICKET_RECORDS_REFRESH=false` to use bundled data only.
 
 Select **India** or **Australia** on the live scoreboard for the team profile. The format selector shows the referenced national squad. A dated match scorecard supplies the confirmed XI, and the remaining announced squad members appear outside the XI. Where the source identifies injuries, the team profile marks them. A squad announcement without a match XI displays the roster and leaves the bench unassigned. The simulator's lineup is available on the same profile.

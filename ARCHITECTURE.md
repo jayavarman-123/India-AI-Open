@@ -76,6 +76,8 @@ The public calendar supplies fixtures and recent results. Cricsheet supplies del
 
 The record catalog refreshes six international divisions and formats independently. Each accepted table keeps its source, capture date, rankings, and units. It is persisted in `international_feed` and has a bundled fallback. Ask identifies explicit record categories and formats, then renders the published rows directly. Missing player, opponent, season, and tournament data receives a coverage message.
 
+For selected single-player answers, a separate request checks an allowlisted ICC report with a bounded fetch and a deterministic numeric comparison. The check uses a short cache and never sends user questions to the publisher. A mismatch is reported without replacing or relabeling the underlying record table.
+
 Voice input uses a separate transcription path with per-IP admission limits, two concurrent requests, and a provider timeout. The browser converts short recordings to 16 kHz mono PCM and the API accepts only bounded WAV payloads. The server returns the transcript without persisting audio. The user reviews the question before the app sends it to Ask.
 
 ## International reference data
