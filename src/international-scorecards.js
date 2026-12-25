@@ -1,5 +1,6 @@
 import { unzipSync } from 'fflate';
 import { teamName } from './international-calendar.js';
+import { summarizeOver } from '../public/over-data.js';
 
 export const archiveUrl = 'https://cricsheet.org/downloads/recently_added_7_json.zip';
 const archiveSource = {
@@ -41,7 +42,9 @@ export function normalizeInnings(innings) {
   let wickets = 0;
   const batters = new Map();
   const bowlers = new Map();
+  const overDetails = [];
   for (const over of innings.overs ?? []) {
+    const rows = [];
     for (const delivery of over.deliveries ?? []) {
       const { batter, bowler, non_striker: partner } = delivery;
       if (![batter, bowler, partner].every(value => typeof value === 'string' && value)) continue;
@@ -49,8 +52,9 @@ export function normalizeInnings(innings) {
       const delivered = safe(delivery.runs?.total);
       const offBat = safe(delivery.runs?.batter);
       const legal = !wides && !noballs;
+      const extraRuns = safe(delivery.runs?.extras);
       runs += delivered;
-      extras += safe(delivery.runs?.extras);
+      extras += extraRuns;
       if (legal) balls++;
       const batterRow = getOrCreate(batters, batter, { runs: 0, balls: 0, fours: 0, sixes: 0, dismissal: null });
       getOrCreate(batters, partner, { runs: 0, balls: 0, fours: 0, sixes: 0, dismissal: null });
@@ -61,19 +65,26 @@ export function normalizeInnings(innings) {
       if (!delivery.runs?.non_boundary && offBat === 6) batterRow.sixes++;
       if (legal) bowlerRow.balls++;
       bowlerRow.runs += Math.max(0, delivered - safe(byes) - safe(legbyes) - safe(penalty));
+      let dismissals = 0;
       for (const wicket of delivery.wickets ?? []) {
         if (typeof wicket.player_out !== 'string' || typeof wicket.kind !== 'string') continue;
         const player = getOrCreate(batters, wicket.player_out, { runs: 0, balls: 0, fours: 0, sixes: 0, dismissal: null });
         player.dismissal = wicket.kind;
-        if (wicket.kind !== 'retired hurt' && wicket.kind !== 'retired not out') wickets++;
+        if (wicket.kind !== 'retired hurt' && wicket.kind !== 'retired not out') dismissals++;
         if (credited.has(wicket.kind)) bowlerRow.wickets++;
       }
+      wickets += dismissals;
+      const outcome = wides ? 'WD' : noballs ? 'NB' : dismissals ? 'W' : byes ? 'B' : legbyes ? 'LB'
+        : penalty ? 'P' : delivery.runs?.non_boundary ? 'R' : String(delivered);
+      rows.push({ batter, bowler, nonStriker: partner, runs: delivered, legal, extras: extraRuns, wickets: dismissals, outcome });
     }
+    if (rows.length && Number.isSafeInteger(over.over) && over.over >= 0) overDetails.push(summarizeOver(over.over + 1, rows));
   }
   return {
     team: teamName(innings.team), runs, wickets, overs: overs(balls), extras,
     declared: innings.declared === true, superOver: innings.super_over === true, forfeited: innings.forfeited === true,
     batters: [...batters.values()], bowlers: [...bowlers.values()].map(row => ({ ...row, overs: overs(row.balls) })),
+    overDetails,
   };
 }
 
@@ -96,6 +107,11 @@ export function normalizeCricsheet(providerId, data) {
     series: info.event?.name ?? 'International cricket',
     venue: [info.venue, info.city].filter(Boolean).join(', '), result, status: 'completed',
     playerOfMatch: info.player_of_match ?? [],
+    participants: teams.map((team, index) => {
+      const players = info.players?.[info.teams[index]];
+      const names = Array.isArray(players) ? players.filter(name => typeof name === 'string' && name.trim() && name.length <= 100) : [];
+      return { team, names: [...new Set(names)] };
+    }),
     toss: info.toss ? { team: teamName(info.toss.winner), decision: info.toss.decision } : null,
     scorecard: (data.innings ?? []).map(normalizeInnings),
     sources: [archiveSource],

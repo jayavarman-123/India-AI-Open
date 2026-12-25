@@ -33,6 +33,7 @@ The public feed can be read without an account. Send `Authorization: Bearer <tok
 | POST | `/api/auth/login` | `{email,password}` | `{token,user}` |
 | GET | `/api/matches` | | `{matches}` with the latest score, prediction window and innings summary |
 | GET | `/api/matches/:id/balls?since=<seq>` | Exclusive cursor | `{balls}`, in sequence order |
+| GET | `/api/matches/:id/overs` | | `{game,deliveries}` for the current demo game |
 | WebSocket | `/ws?matchId=<id>&since=<seq>` | Exclusive cursor | Replay and live `{"type":"ball","seq":…}` messages plus supplementary events |
 | POST | `/api/matches/:id/predictions` | `{innings,over,bucket}` | `{prediction}` |
 | GET | `/api/matches/:id/leaderboard` | | `{leaderboard}` |
@@ -89,6 +90,8 @@ Open `/` or `/cricket` for international Tests, ODIs and T20Is. Filter by team, 
 - The server retains the last successful results through restarts and upstream interruptions. The sync timestamp describes retrieval, while the match date describes play.
 
 Open `/demo` for the simulated match centre and fan activities. Its WebSocket feed and API remain available for the original live demo.
+
+Use **Squad** after **Scorecard** for the playing XI, bench, and published coach references. **Overs** shows the bowlers, batters at the crease, deliveries, runs, wickets, and extras by innings. The demo updates these details from the WebSocket feed. International lineups and overs appear where the published match record has coverage. Bench and injury status require an announced squad and a confirmed XI for that fixture. [Cricsheet match data](https://cricsheet.org/format/json/).
 
 Select a match and choose **Ask about this match** to ask for the result, innings scores, player of the match, top scorer or leading bowler. Player statistics require a published scorecard. Type a question and press **↑** or **Enter** to open the answer. Press **Esc** or choose **Close** to return.
 

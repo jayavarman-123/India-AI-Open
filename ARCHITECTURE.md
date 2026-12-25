@@ -56,6 +56,8 @@ The full score snapshot in each ball makes both a fresh boot and a reconnect ind
 
 During a delivery transaction, the simulator assigns the next sequence, inserts the delivery, and settles predictions when an over or innings finishes. The prediction handler validates the offered innings and over and inserts the fan's pick synchronously. Both operations serialize on the same event loop, so a first delivery and a late prediction cannot both win the same race. A chase that ends early voids picks for later overs of that innings. A unique key protects retries and duplicate submissions.
 
+New demo deliveries store the bowler and both batters within the existing event. The Overs tab loads a compact snapshot of the current game on demand, then merges new or replayed deliveries by sequence. Reading overs does not change the ball stream or require polling for each delivery. Older persisted balls may lack a bowler name.
+
 ## Account boundary and cricket discovery
 
 The account page uses the existing bearer-token API. In SMTP mode, a session issued before email verification can request or verify a code and sign out. Prediction, chat, admin simulation and push registration require a verified account. The server stores a keyed digest of each code with a short expiry, bounded guesses and a resend window. Successful verification rotates the session. Mail delivery uses a TLS-protected SMTP connection, independent of score updates. Local preview files are disabled in production.
@@ -70,7 +72,7 @@ The home page consumes `/api/international` and `/api/international/:id`. Indepe
 
 Each source publishes a bounded normalized snapshot to SQLite after a successful refresh. API reads serve the latest cached merge, reconciling matches by source identity where available, then by teams, format, division and date. A failed refresh leaves its previous snapshot available. The list returns compact innings totals and fetches batting and bowling tables only when a match is opened. The UI distinguishes a result awaiting publication from provider-reported live play.
 
-The public calendar supplies fixtures and recent results. Cricsheet supplies delivery-derived scorecards where available. Sportradar adds live coverage with a valid key. For multiple writers, run ingestion in a singleton worker and publish validated snapshots to shared storage.
+The public calendar supplies fixtures and recent results. Cricsheet supplies delivery-derived scorecards, match participants, and over breakdowns where available. Match-specific bench data requires an announced squad and an XI matched by date, format, and opponent. Sportradar adds live coverage with a valid key. For multiple writers, run ingestion in a singleton worker and publish validated snapshots to shared storage.
 
 ## International reference data
 

@@ -1,6 +1,16 @@
 export const teams = [
-  { code: 'IND', name: 'India', players: ['R. Sharma', 'S. Gill', 'V. Kohli', 'S. Yadav', 'H. Pandya', 'A. Patel', 'R. Jadeja', 'K. Yadav', 'J. Bumrah', 'M. Siraj', 'A. Singh'] },
-  { code: 'AUS', name: 'Australia', players: ['T. Head', 'M. Marsh', 'S. Smith', 'G. Maxwell', 'M. Stoinis', 'T. David', 'M. Wade', 'P. Cummins', 'M. Starc', 'A. Zampa', 'J. Hazlewood'] },
+  {
+    code: 'IND', name: 'India',
+    players: ['R. Sharma', 'S. Gill', 'V. Kohli', 'S. Yadav', 'H. Pandya', 'A. Patel', 'R. Jadeja', 'K. Yadav', 'J. Bumrah', 'M. Siraj', 'A. Singh'],
+    bench: ['K. L. Rahul', 'R. Pant', 'S. Samson', 'W. Sundar'],
+    bowlers: ['J. Bumrah', 'M. Siraj', 'A. Singh'],
+  },
+  {
+    code: 'AUS', name: 'Australia',
+    players: ['T. Head', 'M. Marsh', 'S. Smith', 'G. Maxwell', 'M. Stoinis', 'T. David', 'M. Wade', 'P. Cummins', 'M. Starc', 'A. Zampa', 'J. Hazlewood'],
+    bench: ['J. Inglis', 'C. Green', 'N. Ellis', 'M. Kuhnemann'],
+    bowlers: ['M. Starc', 'P. Cummins', 'J. Hazlewood'],
+  },
 ];
 export const maxOvers = 3;
 export const buckets = ['0-5', '6-10', '11+'];
@@ -25,6 +35,8 @@ export function delivery(last, random = Math.random) {
   const over = Math.floor(score.legal / 6) + 1;
   const ball = score.legal % 6 + 1;
   const batter = players[score.striker];
+  const nonStriker = players[score.partner];
+  const bowler = teams[score.chasing ? 0 : 1].bowlers[over - 1];
   const roll = random();
   const outcome = roll < .065 ? 'WD' : roll < .09 ? 'NB' : roll < .16 ? 'W'
     : roll < .33 ? '0' : roll < .64 ? '1' : roll < .77 ? '2' : roll < .94 ? '4' : '6';
@@ -60,7 +72,7 @@ export function delivery(last, random = Math.random) {
   }
   return {
     type: 'ball', matchId: 'demo', seq: (last?.seq ?? 0) + 1, innings: score.innings,
-    over, ball, outcome, legal, runs, batRuns, wicket, batter, overComplete, ended, score,
+    over, ball, outcome, legal, runs, batRuns, wicket, batter, bowler, nonStriker, overComplete, ended, score,
     at: new Date().toISOString(),
   };
 }

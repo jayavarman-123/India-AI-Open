@@ -41,6 +41,8 @@
 .match-detail { padding: 10px; }
 .detail-heading { display: flex; justify-content: space-between; gap: 5px 10px; align-items: center; margin-bottom: 8px; }
 .detail-heading button { min-width: auto; }
+#international-detail-tabs { padding-inline: 0; margin-bottom: 9px; }
+.international-detail-panel { margin-bottom: 10px; }
 .detail-facts { display: grid; gap: 6px; margin: 10px 0 0; }
 .detail-facts div { display: grid; grid-template-columns: minmax(76px,.35fr) minmax(0,1fr); gap: 9px; font-size: .78rem; }
 .detail-facts dt { color: #aab8ce; }

@@ -44,6 +44,8 @@ const archive = (type = 'international') => ({
   info: {
     team_type: type, gender: 'female', match_type: 'ODI', dates: ['2026-12-21'],
     teams: ['New Zealand', 'Bangladesh'], outcome: { winner: 'New Zealand', by: { wickets: 5 } },
+    players: { 'New Zealand': Array.from({ length: 11 }, (_, index) => 'NZ Player ' + (index + 1)),
+      Bangladesh: Array.from({ length: 12 }, (_, index) => 'BAN Player ' + (index + 1)) },
   },
   innings: [{ team: 'New Zealand', overs: [{ over: 0, deliveries: [sampleDelivery] }] }],
 });
@@ -82,6 +84,11 @@ test('archive discards club matches and scorecards count legal overs, extras and
   assert.deepEqual(bio.batters.map(row => [row.name, row.balls, row.dismissal]),
     [['AB Batter', 4, 'bowled'], ['CD Batter', 0, 'run out']]);
   assert.deepEqual(bio.bowlers.map(row => [row.runs, row.wickets, row.overs]), [[8, 1, '0.3']]);
+  const [over] = bio.overDetails;
+  assert.deepEqual([over.number, over.runs, over.wickets, over.extras, over.legalBalls], [1, 9, 2, 3, 3]);
+  assert.deepEqual(over.bowlers, ['EF Bowler']);
+  assert.deepEqual(over.batters, ['AB Batter', 'CD Batter']);
+  assert.deepEqual(over.balls.map(ball => ball.outcome), ['4', 'WD', 'NB', 'W', 'W']);
 });
 
 test('live supplier requires a senior international category and format', () => {
@@ -135,6 +142,12 @@ test('asynchronous feed publishes real matches, preserves the demo API, and expo
   assert.equal(detail.result, 'India won by 30 runs');
   assert.equal(detail.score[0].runs, 191);
   const archived = state.results.find(match => match.date === '2026-12-21');
+  const archivedDetail = await (await fetch(root + '/api/international/' + archived.id)).json();
+  assert.equal(archivedDetail.squads[0].xi.length, 11);
+  assert.equal(archivedDetail.squads[0].bench, null);
+  assert.equal(archivedDetail.squads[1].xi.length, 0);
+  assert.equal(archivedDetail.squads[1].recorded.length, 12);
+  assert.deepEqual(archivedDetail.scorecard[0].overDetails[0].bowlers, ['EF Bowler']);
   const ask = (path, question) => fetch(root + '/api/international' + path + '/ask', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
   });

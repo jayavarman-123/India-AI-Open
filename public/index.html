@@ -80,9 +80,11 @@
     <div class="main-grid">
       <div class="primary-stack">
         <section class="card ball-card" aria-label="Match details">
-          <div class="tabs" role="tablist" aria-label="Match details">
+          <div class="tabs match-detail-tabs" id="demo-detail-tabs" role="tablist" aria-label="Match details">
             <button type="button" id="feed-tab" role="tab" aria-selected="true" aria-controls="feed-panel">Commentary</button>
             <button type="button" id="score-tab" role="tab" aria-selected="false" aria-controls="score-panel" tabindex="-1">Scorecard</button>
+            <button type="button" id="squad-tab" role="tab" aria-selected="false" aria-controls="squad-panel" tabindex="-1">Squad</button>
+            <button type="button" id="overs-tab" role="tab" aria-selected="false" aria-controls="overs-panel" tabindex="-1">Overs</button>
           </div>
           <section id="feed-panel" role="tabpanel" aria-labelledby="feed-tab" tabindex="0">
             <div class="card-heading feed-heading">
@@ -99,6 +101,18 @@
             <div class="summary" id="summary" hidden>
               <h3 id="summary-title">Innings highlights</h3>
               <ol id="summary-lines"></ol>
+            </div>
+          </section>
+          <section id="squad-panel" role="tabpanel" aria-labelledby="squad-tab" tabindex="0" hidden>
+            <div class="card-heading"><div><h2>Squad</h2><p>Simulated match selection</p></div></div>
+            <div class="match-detail-panel" id="demo-squads"><p class="empty">Loading squads…</p></div>
+          </section>
+          <section id="overs-panel" role="tabpanel" aria-labelledby="overs-tab" tabindex="0" hidden>
+            <div class="card-heading"><div><h2>Overs</h2><p id="demo-overs-caption">Current demo match</p></div></div>
+            <div class="match-detail-panel">
+              <p id="demo-overs-status" class="detail-note" role="status" hidden></p>
+              <button id="demo-overs-retry" class="button button-quiet" type="button" hidden>Reload overs</button>
+              <div id="demo-overs"></div>
             </div>
           </section>
         </section>

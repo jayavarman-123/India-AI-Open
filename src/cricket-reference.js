@@ -59,6 +59,37 @@ function readSnapshot(path) {
   return validateRankingSnapshot(JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')));
 }
 
+function benchFor(squad) {
+  return squad.xi ? squad.squad.filter(name => !squad.xi.includes(name)).map(name =>
+    ({ name, status: squad.unavailable?.[name] ?? 'Outside the XI' })) : null;
+}
+
+export function demoSquads() {
+  return demoTeams.map(team => ({
+    team: team.name, xi: team.players, bench: team.bench.map(name => ({ name, status: 'Outside the XI' })),
+    coach: teamProfiles[team.code].coach, coachLabel: 'National head coach',
+  }));
+}
+
+export function matchSquads(match) {
+  return match.teams.map(team => {
+    const profile = match.division === 'mens' ? Object.values(teamProfiles).find(item => item.name === team) : null;
+    const selection = profile?.squads.find(row => row.xi && row.date === match.date && row.format === match.format &&
+      match.teams.includes(row.opponent));
+    const recorded = match.participants?.find(entry => entry.team === team)?.names ?? [];
+    return {
+      team, xi: selection?.xi ?? (recorded.length === 11 ? recorded : []),
+      recorded: !selection && recorded.length !== 11 ? recorded : [],
+      bench: selection ? benchFor(selection) : null,
+      coach: selection?.matchCoach ?? profile?.coach ?? null,
+      coachLabel: selection?.matchCoach ? 'Match coach' : 'National head coach',
+      keeperNames: selection?.keepers?.filter(name => selection.xi.includes(name)) ?? [],
+      captain: selection?.captain && selection.xi.includes(selection.captain) ? selection.captain : null,
+      lineupSource: selection?.lineup ?? null,
+    };
+  });
+}
+
 function leaderAnswer(snapshot, question) {
   const query = question.toLowerCase().replace(/[’']/g, '').replace(/[‐‑–—]/g, '-');
   const first = /\b(?:number\s*(?:one|1)|no\.?\s*1|top|best|ranked\s*(?:first|1st)|1st[ -]ranked)\b|#\s*1\b/.test(query);
@@ -114,10 +145,8 @@ export function createCricketReference(path, store, config) {
       if (!Object.hasOwn(teamProfiles, normalized)) return null;
       const profile = teamProfiles[normalized];
       const squads = profile.squads.map(squad => {
-        const bench = squad.xi ? squad.squad.filter(name => !squad.xi.includes(name)).map(name =>
-          ({ name, status: squad.unavailable?.[name] ?? 'Outside the XI' })) : null;
         const { unavailable, ...display } = squad;
-        return { ...display, bench };
+        return { ...display, bench: benchFor(squad) };
       });
       const ranks = snapshot.groups.filter(group => group.division === 'mens' && group.category === 'team')
         .map(group => {

@@ -1,5 +1,7 @@
 import { setupAlerts } from './engagement.js';
 import { setupAsk } from './ask.js';
+import { setupMatchTabs, showOvers, squadView } from './match-details.js';
+import { demoOverBall, demoOvers } from './over-data.js';
 
 const matchId = 'demo';
 const matchApi = '/api/matches/' + matchId;
@@ -7,6 +9,7 @@ const $ = id => document.getElementById(id);
 const state = {
   ball: null, balls: [], match: null, summary: null, connection: 'connecting',
   feedLoaded: false, chat: [], leaderboard: null, predictions: [], leaderboardVersion: 0,
+  overGame: 0, overBalls: [], overLoaded: false,
 };
 const scoreCacheKey = 'krikbuzz-scorecard-v1';
 const accountKey = 'krikbuzz-account-v1';
@@ -24,6 +27,9 @@ let snapshotTimeout;
 let toastTimeout;
 let predictionWorking = false;
 let predictionFormKey = '';
+let oversFetching = false;
+let displayedSquads;
+let displayedOvers;
 
 function readStorage(storage, key) {
   try { return JSON.parse(storage.getItem(key)); } catch { return null; }
@@ -93,6 +99,7 @@ function saveScorecard() {
     if (state.ball && initialized) {
       writeStorage(localStorage, scoreCacheKey, {
         ball: state.ball, balls: state.balls, summary: state.summary, match: state.match,
+        overGame: state.overGame, overBalls: state.overBalls, overLoaded: state.overLoaded,
       });
     }
   }, 180);
@@ -338,6 +345,55 @@ function renderMatch() {
   renderFeed();
   renderScorecard();
   renderPrediction();
+  if (state.match?.squads && displayedSquads !== state.match.squads) {
+    displayedSquads = state.match.squads;
+    $('demo-squads').replaceChildren(squadView(displayedSquads));
+  }
+  if (!$('overs-panel').hidden) renderOvers();
+}
+
+function mergeOvers(game, deliveries) {
+  if (!game || game < state.overGame) return;
+  const known = new Map(game === state.overGame ? state.overBalls.map(ball => [ball.seq, ball]) : []);
+  if (game !== state.overGame) state.overLoaded = false;
+  for (const ball of deliveries) known.set(ball.seq, ball);
+  state.overGame = game;
+  state.overBalls = [...known.values()].sort((left, right) => left.seq - right.seq);
+}
+
+function renderOvers() {
+  if (displayedOvers === state.overBalls) return;
+  displayedOvers = state.overBalls;
+  const scores = [state.ball?.score.firstInnings, state.ball?.score].filter(Boolean);
+  const names = new Map(state.match?.teams.map(({ code, name }) => [code, name]));
+  const innings = demoOvers(state.overBalls).map((row, index) => ({
+    ...row, team: names.get(row.team) ?? row.team,
+    overs: state.overGame === state.ball?.score.game && scores[index]?.team === row.team ? scores[index].overs : null,
+  }));
+  $('demo-overs-caption').textContent = state.overGame ? 'Demo match ' + state.overGame : 'Current demo match';
+  showOvers($('demo-overs'), innings, String(state.overGame));
+}
+
+async function refreshOvers() {
+  if (oversFetching || state.overLoaded || !navigator.onLine) return;
+  oversFetching = true;
+  $('demo-overs-retry').hidden = true;
+  $('demo-overs').hidden = !state.overBalls.length;
+  notice($('demo-overs-status'), 'Loading over history…');
+  try {
+    const { game, deliveries } = await api(matchApi + '/overs');
+    mergeOvers(game, deliveries);
+    if (game === state.overGame) state.overLoaded = true;
+    notice($('demo-overs-status'), '');
+    requestRender();
+    saveScorecard();
+  } catch (error) {
+    notice($('demo-overs-status'), errorText(error), true);
+    $('demo-overs-retry').hidden = false;
+  } finally {
+    oversFetching = false;
+    $('demo-overs').hidden = false;
+  }
 }
 
 function requestRender() {
@@ -415,6 +471,9 @@ function handleMessage(message, activeSocket) {
         activeSocket.close(4000, 'Sequence gap');
         return;
       }
+      const startingGame = message.score.game > state.overGame;
+      mergeOvers(message.score.game, [demoOverBall(message)]);
+      if (startingGame) state.overLoaded = true;
       state.ball = message;
       state.balls = [...state.balls.slice(-39), message];
       state.feedLoaded = true;
@@ -446,6 +505,7 @@ function handleMessage(message, activeSocket) {
       }
       reconnectDelay = 500;
       setConnection('live');
+      if (!$('overs-panel').hidden) void refreshOvers();
       void refreshSidePanels();
       void api('/api/matches').then(({ matches }) => {
         updateSummary(matches.find(item => item.id === matchId)?.latestSummary);
@@ -513,6 +573,8 @@ async function bootstrap() {
     const snapshot = match.latestBall;
     if (snapshot && snapshot.seq > (state.balls.at(-1)?.seq ?? 0)) state.balls.push(snapshot);
     state.ball = state.balls.at(-1) ?? null;
+    const game = state.ball?.score.game ?? 0;
+    mergeOvers(game, state.balls.filter(ball => ball.score.game === game).map(demoOverBall));
     state.feedLoaded = true;
     initialized = true;
     requestRender();
@@ -600,25 +662,12 @@ $('admin-simulate').addEventListener('click', async event => {
   }
 });
 
-const tabs = [$('feed-tab'), $('score-tab')];
-function selectTab(next, focus) {
-  tabs.forEach((tab, index) => {
-    const current = next === index;
-    tab.setAttribute('aria-selected', String(current));
-    tab.tabIndex = current ? 0 : -1;
-    $(tab.getAttribute('aria-controls')).hidden = !current;
-    if (current && focus) tab.focus();
-  });
-}
-tabs.forEach((tab, index) => {
-  tab.addEventListener('click', () => selectTab(index, false));
-  tab.addEventListener('keydown', event => {
-    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + 1) % tabs.length;
-    selectTab(next, true);
-  });
+setupMatchTabs($('demo-detail-tabs'), id => {
+  if (id !== 'overs-tab') return;
+  renderOvers();
+  void refreshOvers();
 });
+$('demo-overs-retry').addEventListener('click', refreshOvers);
 
 const saved = readStorage(localStorage, scoreCacheKey);
 if (saved?.ball && Array.isArray(saved.balls)) {

@@ -1,5 +1,6 @@
 import { $, dateLabel, element, formatNames } from './reference-ui.js';
 import { setupAsk } from './ask.js';
+import { setupMatchTabs, showOvers, squadView } from './match-details.js';
 
 const divisions = { mens: 'Men’s', womens: 'Women’s' };
 const statuses = {
@@ -20,6 +21,7 @@ let detailRequest = 0;
 let loading = false;
 let lastFeed = '';
 let lastRows = '';
+const selectDetailTab = setupMatchTabs($('international-detail-tabs'));
 
 async function readMatchFeed(path) {
   const response = await fetch(path, { signal: AbortSignal.timeout(8000) });
@@ -207,11 +209,13 @@ function renderDetail(announce) {
   const currentInnings = [...$('detail-body').querySelectorAll('details[open]')].map(element => element.dataset.innings);
   $('match-detail').hidden = false;
   $('detail-title').textContent = detail.teams.join(' vs ');
+  $('detail-content').hidden = false;
+  $('detail-status').hidden = true;
+  $('detail-offline').hidden = !detailOffline;
   updateAskContext(detail.teams);
   const status = element('p', detail.result || (detail.status === 'pending' ? 'Result awaiting publication' : statuses[detail.status]), 'card-result');
   status.dataset.status = detail.status;
   const body = [status, facts(detail)];
-  if (detailOffline) body.unshift(element('p', 'Offline copy of the last loaded scorecard.', 'card-meta'));
   if (detail.scorecard.length) {
     const cards = detail.scorecard.map((innings, index) => inningsCard(innings, index,
       currentInnings.length ? currentInnings.includes(String(index)) : index === 0));
@@ -222,21 +226,20 @@ function renderDetail(announce) {
   } else {
     body.push(element('p', 'Scores will appear when supplied by the match sources.', 'card-meta'));
   }
-  const ask = element('button', 'Ask about this match', 'button button-quiet');
-  ask.type = 'button';
-  ask.addEventListener('click', () => $('question').focus());
-  body.push(ask);
-  const sources = element('div', undefined, 'detail-sources');
+  const sources = [];
   for (const source of detail.sources) {
     const anchor = sourceAnchor(source);
-    if (anchor) sources.append(anchor);
+    if (anchor) sources.push(anchor);
   }
   if (detail.scorecardUrl) {
     const official = sourceAnchor({ url: detail.scorecardUrl }, 'Match source scorecard ↗');
-    if (official) sources.append(official);
+    if (official) sources.push(official);
   }
-  body.push(sources);
   $('detail-body').replaceChildren(...body);
+  $('detail-squads').replaceChildren(detail.squads?.length ? squadView(detail.squads)
+    : element('p', 'Squad data is unavailable for this match.', 'empty'));
+  showOvers($('detail-overs'), detail.scorecard, detail.id);
+  $('detail-sources').replaceChildren(...sources);
   if (announce) $('detail-title').focus();
 }
 
@@ -245,7 +248,9 @@ async function loadDetails(id, announce = false) {
   if (announce) {
     $('match-detail').hidden = false;
     $('detail-title').textContent = 'Match details';
-    $('detail-body').replaceChildren(element('p', 'Loading scorecard…', 'card-meta'));
+    $('detail-content').hidden = true;
+    $('detail-status').hidden = false;
+    $('detail-status').textContent = 'Loading match details…';
   }
   try {
     const { body: next, offline } = await readMatchFeed('/api/international/' + encodeURIComponent(id));
@@ -257,11 +262,13 @@ async function loadDetails(id, announce = false) {
     }
   } catch {
     if (request !== detailRequest || selected !== id || (!announce && detail)) return;
-    $('detail-body').replaceChildren(element('p', 'Match details are temporarily unavailable. Select the match again to retry.', 'card-meta'));
+    $('detail-status').hidden = false;
+    $('detail-status').textContent = 'Match details are temporarily unavailable. Select the match again to retry.';
   }
 }
 
 function selectMatch(id) {
+  if (id !== selected) selectDetailTab('international-score-tab');
   selected = id;
   detail = null;
   updateAskContext(data?.[phase].find(match => match.id === id)?.teams);
@@ -325,6 +332,7 @@ $('match-format').addEventListener('change', () => renderList());
 $('match-division').addEventListener('change', () => renderList());
 $('match-search').addEventListener('input', () => renderList());
 $('retry-matches').addEventListener('click', load);
+$('ask-selected-match').addEventListener('click', () => $('question').focus());
 setupAsk(() => selected ? '/api/international/' + encodeURIComponent(selected) + '/ask' : '/api/international/ask');
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearTimeout(timer);

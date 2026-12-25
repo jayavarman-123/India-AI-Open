@@ -14,7 +14,7 @@ export const teamProfiles = {
     },
     squads: [
       {
-        format: 't20i', event: 'India vs Sri Lanka · 1st T20I, Rajkot', date: '2026-12-22',
+        format: 't20i', event: 'India vs Sri Lanka · 1st T20I, Rajkot', date: '2026-12-22', opponent: 'Sri Lanka',
         captain: 'Shreyas Iyer', viceCaptain: 'Tilak Varma', keepers: ['Ishan Kishan', 'Prabhsimran Singh'],
         selection: bcciWhiteBall, lineup: bcciT20Scorecard,
         squad: [
@@ -57,7 +57,7 @@ export const teamProfiles = {
     },
     squads: [
       {
-        format: 'test', event: 'Australia vs New Zealand · 2nd Test, Adelaide', date: '2026-12-17',
+        format: 'test', event: 'Australia vs New Zealand · 2nd Test, Adelaide', date: '2026-12-17', opponent: 'New Zealand',
         captain: 'Steve Smith', keepers: ['Alex Carey'], selection: caTest, lineup: caTest,
         squad: [
           'Pat Cummins', 'Scott Boland', 'Alex Carey', 'Jack Clayton', 'Brendan Doggett', 'Cameron Green',
@@ -71,7 +71,7 @@ export const teamProfiles = {
         unavailable: { 'Pat Cummins': 'Injured', 'Josh Hazlewood': 'Injured' },
       },
       {
-        format: 't20i', event: 'Australia vs England · 5th T20I, Canberra', date: '2026-12-02',
+        format: 't20i', event: 'Australia vs England · 5th T20I, Canberra', date: '2026-12-02', opponent: 'England',
         captain: 'Mitchell Marsh', keepers: ['Sam Harper'], selection: caT20, lineup: caT20,
         squad: [
           'Mitchell Marsh', 'Nikhil Chaudhary', 'Tim David', 'Joel Davies', 'Ben Dwarshuis', 'Jack Edwards',
@@ -83,6 +83,7 @@ export const teamProfiles = {
           'Jack Edwards', 'Joel Davies', 'Adam Zampa', 'Riley Meredith', 'Spencer Johnson',
         ],
         note: 'Andre Borovec led Australia for this white-ball series while Andrew McDonald focused on the Test side.',
+        matchCoach: { name: 'Andre Borovec', source: caT20 },
       },
       {
         format: 'odi', event: 'Australia vs England · ODI series selection', date: '2026-11-03',

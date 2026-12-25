@@ -83,7 +83,20 @@
             <h2 id="detail-title" tabindex="-1">Match details</h2>
             <button type="button" id="close-detail" class="button button-quiet" aria-label="Close match details">Close</button>
           </div>
-          <div id="detail-body"></div>
+          <p id="detail-status" class="match-message" role="status" hidden></p>
+          <div id="detail-content" hidden>
+            <p id="detail-offline" class="detail-note" hidden>Offline copy of the last loaded match details.</p>
+            <div class="tabs match-detail-tabs" id="international-detail-tabs" role="tablist" aria-label="International match details">
+              <button type="button" id="international-score-tab" role="tab" aria-selected="true" aria-controls="detail-body">Scorecard</button>
+              <button type="button" id="international-squad-tab" role="tab" aria-selected="false" aria-controls="detail-squads" tabindex="-1">Squad</button>
+              <button type="button" id="international-overs-tab" role="tab" aria-selected="false" aria-controls="detail-overs" tabindex="-1">Overs</button>
+            </div>
+            <section class="international-detail-panel" id="detail-body" role="tabpanel" aria-labelledby="international-score-tab" tabindex="0"></section>
+            <section class="international-detail-panel" id="detail-squads" role="tabpanel" aria-labelledby="international-squad-tab" tabindex="0" hidden></section>
+            <section class="international-detail-panel" id="detail-overs" role="tabpanel" aria-labelledby="international-overs-tab" tabindex="0" hidden></section>
+            <button type="button" class="button button-quiet" id="ask-selected-match">Ask about this match</button>
+            <div class="detail-sources" id="detail-sources"></div>
+          </div>
         </aside>
       </div>
     </section>

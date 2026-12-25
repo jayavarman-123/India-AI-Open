@@ -10,13 +10,15 @@ import { createHub, replayPageSize, sequence } from './hub.js';
 import { createPushService } from './push.js';
 import { createEmailVerification } from './email-verification.js';
 import { createSocial } from './social-auth.js';
-import { createCricketReference } from './cricket-reference.js';
+import { createCricketReference, demoSquads, matchSquads } from './cricket-reference.js';
 import { createInternationalFeed } from './international-feed.js';
 import { answerInternationalMatch } from './international-ask.js';
 import { createCricketHub } from './cricket-hub.js';
 import { openStore } from './store.js';
+import { demoOverBall } from '../public/over-data.js';
 
 const matchId = 'demo';
+const simulatorSquads = demoSquads();
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const fail = (res, status, error) => res.status(status).json({ error });
 const report = (event, error) => console.error(JSON.stringify({ event, error: error.message }));
@@ -287,7 +289,7 @@ export async function createMatchServer({
   app.get('/api/international/:id', (req, res) => {
     const match = internationalId.test(req.params.id) ? international.match(req.params.id) : null;
     if (!match) return fail(res, 404, 'Match not found.');
-    res.json(match);
+    res.json({ ...match, squads: matchSquads(match) });
   });
   app.post(['/api/international/ask', '/api/international/:id/ask'], (req, res) => {
     if (limit(req, res, askLimit)) return;
@@ -307,6 +309,7 @@ export async function createMatchServer({
     const summary = sql('SELECT * FROM innings_summaries WHERE match_id = ? ORDER BY innings DESC LIMIT 1').get(matchId);
     res.json({ matches: [{
       id: matchId, status: 'live', teams: teams.map(({ code, name }) => ({ code, name })),
+      squads: simulatorSquads,
       maxOvers, latestBall: latest ?? null, predictionWindow: predictionWindow(latest),
       latestSummary: summaryFromRow(summary), aiEnabled: ai.configured,
     }] });
@@ -319,6 +322,12 @@ export async function createMatchServer({
   }, matches);
 
   matches.get('/head', (_req, res) => res.json({ seq: latest?.seq ?? 0 }));
+  matches.get('/overs', (_req, res) => {
+    const game = latest?.score.game ?? 0;
+    const deliveries = game ? sql('SELECT * FROM balls WHERE match_id = ? AND innings BETWEEN ? AND ? ORDER BY seq')
+      .all(matchId, 2 * game - 1, 2 * game).map(row => demoOverBall(readBall(row))) : [];
+    res.json({ game, deliveries });
+  });
   matches.get('/balls', (req, res) => {
     const head = latest?.seq ?? 0;
     const requestedThrough = sequence(req.query.through ?? String(head));

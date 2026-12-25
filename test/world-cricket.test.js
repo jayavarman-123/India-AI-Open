@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createMatchServer } from '../src/app.js';
-import { createCricketReference, validateRankingSnapshot } from '../src/cricket-reference.js';
+import { createCricketReference, matchSquads, validateRankingSnapshot } from '../src/cricket-reference.js';
 import { openStore } from '../src/store.js';
 
 test('the ICC snapshot covers supported divisions, formats and all four ranking categories', () => {
@@ -34,6 +34,17 @@ test('team profiles derive a bench from a confirmed XI and retain injury status'
   assert.equal(australia.xi.length, 11);
   assert.equal(australia.bench.find(member => member.name === 'Pat Cummins').status, 'Injured');
   assert.equal(reference.team('XYZ'), null);
+});
+
+test('exact match selections supply the bench without reusing a different fixture or division', () => {
+  const match = { teams: ['India', 'Sri Lanka'], date: '2026-12-22', format: 't20i', division: 'mens' };
+  const [india] = matchSquads(match);
+  assert.equal(india.xi.length, 11);
+  assert.equal(india.bench.length, 4);
+  assert.equal(india.coach.name, 'Gautam Gambhir');
+  assert.equal(matchSquads({ ...match, date: '2026-12-24' })[0].bench, null);
+  assert.equal(matchSquads({ ...match, teams: ['India', 'England'] })[0].bench, null);
+  assert.equal(matchSquads({ ...match, division: 'womens' })[0].coach, null);
 });
 
 test('reference pages and number-one answers share the verified snapshot', async t => {

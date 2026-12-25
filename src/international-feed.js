@@ -114,7 +114,7 @@ function mergeSources(calendar, archive, live) {
 }
 
 const summarize = match => {
-  const { scorecard, tour, providerId, sportEventId, sources, toss, ...rest } = match;
+  const { scorecard, participants, tour, providerId, sportEventId, sources, toss, ...rest } = match;
   const scores = (match.score ?? scorecard ?? []).map(({ team, runs, wickets, overs, superOver, declared, forfeited }) =>
     ({ team, runs, wickets, overs, superOver, declared, forfeited }));
   return { ...rest, score: scores, hasScorecard: Boolean(scorecard?.length) };
@@ -194,7 +194,9 @@ export function createInternationalFeed({ sql }, {
       timer.unref();
       timers.add(timer);
     }
-    const age = saved.get(source) ? Math.max(0, now() - saved.get(source).time) : interval;
+    const cached = saved.get(source);
+    const legacyArchive = source === 'archive' && cached?.entries.some(entry => !Array.isArray(entry.participants));
+    const age = cached && !legacyArchive ? Math.max(0, now() - cached.time) : interval;
     schedule(Math.max(0, interval - age));
   }
 
@@ -255,7 +257,7 @@ export function createInternationalFeed({ sql }, {
       const { matches, aliases } = current();
       const match = matches.get(id) ?? matches.get(aliases.get(id));
       return match ? { ...summarize(withFreshStatus(match, dayStamp(now()))), sources: match.sources,
-        scorecard: match.scorecard ?? [], toss: match.toss ?? null } : null;
+        scorecard: match.scorecard ?? [], participants: match.participants ?? [], toss: match.toss ?? null } : null;
     },
     stop() {
       stopped = true;

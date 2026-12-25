@@ -100,6 +100,33 @@ test('health, discovery, account creation, login and server-enforced admin role'
   assert.equal((await app.request('/api/matches/missing/balls')).status, 404);
 });
 
+test('demo squads distinguish selected players and compact over history preserves the bowlers', async t => {
+  let roll = .02;
+  const app = await start(t, { random: () => roll });
+  const discovery = await app.request('/api/matches');
+  const { squads } = discovery.data.matches[0];
+  assert.equal(squads[0].xi.length, 11);
+  assert.equal(squads[0].coach.name, 'Gautam Gambhir');
+  assert.ok(squads[0].bench.every(player => !squads[0].xi.includes(player.name)));
+
+  app.simulate();
+  roll = .25;
+  for (let count = 0; count < 7; count++) app.simulate();
+  const history = await app.request(match + '/overs');
+  assert.equal(history.status, 200);
+  assert.equal(history.data.game, 1);
+  const { deliveries } = history.data;
+  assert.equal(deliveries.length, 8);
+  assert.deepEqual(deliveries.map(ball => ball.seq), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(deliveries[0], {
+    seq: 1, innings: 1, over: 1, team: 'IND', batter: 'R. Sharma', bowler: 'M. Starc', nonStriker: 'S. Gill',
+    runs: 1, extras: 1, wickets: 0, outcome: 'WD', legal: false,
+  });
+  assert.ok(deliveries.slice(0, 7).every(ball => ball.over === 1 && ball.bowler === 'M. Starc'));
+  assert.equal(deliveries[7].over, 2);
+  assert.equal(deliveries[7].bowler, 'P. Cummins');
+});
+
 test('pushes three deliveries to each of 50 sockets and replays a missed range before live delivery', { timeout: 10000 }, async t => {
   const app = await start(t);
   const fans = await Promise.all(Array.from({ length: 50 }, () => connect(t, app.url)));
