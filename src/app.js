@@ -11,6 +11,7 @@ import { createEmailVerification } from './email-verification.js';
 import { createSocial } from './social-auth.js';
 import { createCricketReference } from './cricket-reference.js';
 import { createInternationalFeed } from './international-feed.js';
+import { answerInternationalMatch } from './international-ask.js';
 import { createCricketHub } from './cricket-hub.js';
 import { openStore } from './store.js';
 
@@ -26,9 +27,8 @@ const inputText = (value, max) => {
 
 export async function createMatchServer({
   databasePath = ':memory:', intervalMs = 2600, autoSimulate = true, random = Math.random,
-  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath, international: internationalConfig,
+  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath, rankings, international: internationalConfig,
 } = {}) {
-  const reference = createCricketReference(worldRankingsPath);
   const store = openStore(databasePath);
   const { db, sql, transaction, readBall } = store;
   const auth = createAuth(store);
@@ -57,6 +57,7 @@ export async function createMatchServer({
   let latest = readBall(sql('SELECT * FROM balls WHERE match_id = ? ORDER BY seq DESC LIMIT 1').get(matchId));
   const cricket = createCricketHub(store, latest);
   const international = createInternationalFeed(store, internationalConfig);
+  const reference = createCricketReference(worldRankingsPath, store, rankings);
   let lastTick = Date.now();
   let stopping = false;
   const codeLimit = rateLimit(25, 60_000);
@@ -277,11 +278,23 @@ export async function createMatchServer({
   });
 
   app.get('/api/international', (_req, res) => res.json(international.overview()));
+  const internationalId = /^(?:wiki-[a-f0-9]{20}|(?:cs|sr)-\d{1,20})$/;
   app.get('/api/international/:id', (req, res) => {
-    if (!/^(?:wiki-[a-f0-9]{20}|(?:cs|sr)-\d{1,20})$/.test(req.params.id)) return fail(res, 404, 'Match not found.');
-    const match = international.match(req.params.id);
+    const match = internationalId.test(req.params.id) ? international.match(req.params.id) : null;
     if (!match) return fail(res, 404, 'Match not found.');
     res.json(match);
+  });
+  app.post(['/api/international/ask', '/api/international/:id/ask'], (req, res) => {
+    if (limit(req, res, askLimit)) return;
+    const question = inputText(req.body?.question, 300);
+    if (!question) return fail(res, 400, 'Enter a question of 1–300 characters.');
+    const id = req.params.id;
+    const match = id && internationalId.test(id) ? international.match(id) : null;
+    if (id && !match) return fail(res, 404, 'Match not found.');
+    const answer = reference.answer(question) ?? (match
+      ? answerInternationalMatch(question, match)
+      : 'Select an international match for match statistics, or ask who is No. 1 in an ICC ranking.');
+    res.json({ answer });
   });
 
   app.get('/api/cricket', (_req, res) => res.json(cricket.overview()));
@@ -474,6 +487,7 @@ export async function createMatchServer({
       hub.stop();
       push.stop();
       international.stop();
+      reference.stop();
       if (server.listening) {
         const closed = new Promise(resolve => server.close(resolve));
         const deadline = setTimeout(() => server.closeAllConnections(), 4000);

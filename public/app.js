@@ -1,4 +1,5 @@
-import { setupAlerts, setupVoice } from './engagement.js';
+import { setupAlerts } from './engagement.js';
+import { setupAsk } from './ask.js';
 
 const matchId = 'demo';
 const matchApi = '/api/matches/' + matchId;
@@ -564,33 +565,6 @@ $('prediction-form').addEventListener('submit', async event => {
   }
 });
 
-$('ask-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const question = $('question').value.trim();
-  if (!question) return $('question').focus();
-  const button = event.currentTarget.querySelector('button[type=submit]');
-  if (button.disabled) return;
-  button.disabled = true;
-  notice($('voice-status'), '');
-  for (const chip of document.querySelectorAll('[data-question]')) chip.disabled = true;
-  notice($('answer'), 'Checking the recorded match data…');
-  try {
-    const data = await api(matchApi + '/ask', { method: 'POST', body: { question } });
-    notice($('answer'), data.answer);
-  } catch (error) {
-    notice($('answer'), errorText(error), true);
-  } finally {
-    button.disabled = false;
-    for (const chip of document.querySelectorAll('[data-question]')) chip.disabled = false;
-  }
-});
-for (const chip of document.querySelectorAll('[data-question]')) {
-  chip.addEventListener('click', () => {
-    $('question').value = chip.dataset.question;
-    $('ask-form').requestSubmit();
-  });
-}
-
 $('chat-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (!session) return signIn();
@@ -661,11 +635,7 @@ window.addEventListener('offline', () => {
   socket?.close();
   setConnection('offline');
 });
-setupVoice({
-  button: $('voice-question'), input: $('question'),
-  status: (message, error) => notice($('voice-status'), message, error),
-  Recognition: window.SpeechRecognition ?? window.webkitSpeechRecognition,
-});
+setupAsk(() => matchApi + '/ask');
 const worker = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('/service-worker.js').then(() => navigator.serviceWorker.ready).catch(() => null)
   : null;

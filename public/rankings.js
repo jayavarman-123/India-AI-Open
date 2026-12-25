@@ -109,7 +109,9 @@ function render() {
   const group = filterGroup();
   const title = divisionLabels[selection.division] + ' ' + formatNames[selection.format] + ' · ' + categoryNames[selection.category];
   $('rank-title').textContent = title;
-  $('ranking-edition').textContent = data.publisher + ' · snapshot captured ' + dateLabel(data.capturedAt);
+  $('ranking-edition').textContent = data.publisher + (group.publishedAt
+    ? ' · ranking dated ' + dateLabel(group.publishedAt)
+    : ' · snapshot captured ' + dateLabel(data.capturedAt));
   $('ranking-source').href = group.source;
   const url = new URL(location.href);
   for (const [key, value] of Object.entries(selection)) url.searchParams.set(key, value);

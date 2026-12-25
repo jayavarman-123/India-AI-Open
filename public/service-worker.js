@@ -1,5 +1,5 @@
-const version = 'krikbuzz-shell-v5';
-const shell = ['/', '/demo', '/cricket.js', '/hub.css', '/reference-ui.js', '/styles.css', '/app.js', '/engagement.js', '/stadium.jpg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+const version = 'krikbuzz-shell-v6';
+const shell = ['/', '/demo', '/cricket.js', '/hub.css', '/reference-ui.js', '/styles.css', '/app.js', '/ask.js', '/engagement.js', '/stadium.jpg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(shell)).then(() => self.skipWaiting()));
@@ -49,9 +49,9 @@ self.addEventListener('notificationclick', event => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const match = windows.find(client => {
       const url = new URL(client.url);
-      return url.origin === self.location.origin && url.pathname === '/';
+      return url.origin === self.location.origin && url.pathname === '/demo';
     });
     if (match) return match.focus();
-    return self.clients.openWindow('/#match');
+    return self.clients.openWindow('/demo#match');
   })());
 });

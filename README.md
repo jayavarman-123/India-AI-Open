@@ -38,6 +38,7 @@ The public feed can be read without an account. Send `Authorization: Bearer <tok
 | GET | `/api/matches/:id/leaderboard` | | `{leaderboard}` |
 | POST | `/api/matches/:id/chat` | `{text}` | `{message}` or HTTP 422 for abuse |
 | POST | `/api/matches/:id/ask` | `{question}` | `{answer}` |
+| POST | `/api/international/ask`, `/api/international/:id/ask` | `{question}` | `{answer}` for an ICC ranking or a selected real match |
 | POST | `/api/matches/:id/simulate` | Admin bearer token | `{ball}` after recording and broadcasting the delivery |
 
 The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 10 points, an adjacent bucket earns 3, and the remaining bucket earns 0. The first delivery of the predicted over closes the window, including a wide or no-ball. If an innings concludes before a predicted over begins, the pick is marked void.
@@ -51,7 +52,8 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | Email OTP | Local mailbox preview or SMTP delivery. With verification enabled, protected actions require a verified email. |
 | Google and Facebook sign-in | Enable with your own provider credentials. Facebook registrations also require email OTP. |
 | International matches | Dynamic international fixtures, published results, innings totals and archived batting and bowling scorecards. |
-| National teams and world rankings | Published India and Australia squad lists, confirmed XIs, benches, coaches, 20 dated ICC ranking tables and international records. |
+| National teams and world rankings | Published India and Australia squad lists, confirmed XIs, benches, coaches, 20 automatically refreshed ICC ranking tables and international records. |
+| Ask the Match | Opens an answer dialog on the homepage and demo. Uses the latest cached ICC tables and the selected match’s published facts. |
 | Next-over predictions, over settlement, and live leaderboard | Implemented |
 | Live chat and a rolling limit of five submissions per 10 seconds | Implemented |
 | AI-assisted chat moderation, grounded Ask, delivery commentary, and three-highlight innings summaries | Enable with `AI_API_KEY` and `AI_MODEL`. Local rules and templates cover supported cases without a provider. |
@@ -88,13 +90,15 @@ Open `/` or `/cricket` for international Tests, ODIs and T20Is. Filter by team, 
 
 Open `/demo` for the simulated match centre and fan activities. Its WebSocket feed and API remain available for the original live demo.
 
+Select a match and choose **Ask about this match** to ask for the result, innings scores, player of the match, top scorer or leading bowler. Player statistics require a published scorecard. Type a question and press **↑** or **Enter** to open the answer. Press **Esc** or choose **Close** to return.
+
 ## National squads and world rankings
 
 Select **India** or **Australia** on the live scoreboard for the team profile. The format selector shows the referenced national squad. A dated match scorecard supplies the confirmed XI, and the remaining announced squad members appear outside the XI. Where the source identifies injuries, the team profile marks them. A squad announcement without a match XI displays the roster and leaves the bench unassigned. The simulator's lineup is available on the same profile.
 
-Open `/rankings` for teams, batting, bowling and all-rounders. The bundled snapshot contains the top five from 20 published ICC tables, covering men's Test, ODI and T20I rankings and women's ODI and T20I rankings. Every table links to the full source and displays the capture date. Records include source links and dated milestones. Ask can answer supported questions such as “Who is the number one Test bowler?” from the same snapshot. [ICC ranking tables](https://www.icc-cricket.com/rankings).
+Open `/rankings` for teams, batting, bowling and all-rounders. The app shows the top five from 20 published ICC tables, covering men's Test, ODI and T20I rankings and women's ODI and T20I rankings. Each table links to its source and displays the ranking date or the fallback snapshot date. Ask uses the same tables for questions such as “Who is the No. 1 women’s ODI all-rounder?” Questions without a division use the men's tables. [ICC ranking tables](https://www.icc-cricket.com/rankings).
 
-The reference API uses a validated, versioned snapshot and serves it independently of the live ball writer. To load a newer edition from a data source you are authorized to use, save a complete JSON document using [the bundled schema](src/reference/rankings.json), set `CRICKET_RANKINGS_PATH` and restart. A malformed or older override leaves the bundled snapshot available. No upstream request is required to load the page.
+The server checks the ICC's public ranking feed in the background every six hours, and retries after an hour when a refresh is incomplete. Ranking reads use the last validated SQLite data or the bundled snapshot. Use `CRICKET_RANKINGS_REFRESH=false` to disable refresh or set `CRICKET_RANKINGS_PATH` to pin a complete, validated edition using [the bundled schema](src/reference/rankings.json).
 
 ## Wicket alerts and voice input
 
@@ -117,7 +121,7 @@ The server accepts an OpenAI-compatible chat-completions provider. Set `AI_BASE_
 | Use | Data sent to the provider | How the model output is used |
 | --- | --- | --- |
 | Delivery commentary | Batter, outcome, runs, legality, and two eligible lines | Selects one of the two facts-only lines. The delivery and local line publish immediately. |
-| Ask the match | The question as entered when local intent matching needs help | Classifies a supported intent. Match records supply the names, values, and final phrasing. |
+| Ask the match | Demo questions when local intent matching needs help | Classifies a supported demo intent. Ranking answers and international match answers use stored records directly. |
 | Fan chat | The submitted message, after local screening | Returns `allow` or `block`. A verdict other than these two cannot approve a message. |
 | Innings summary | Three computed highlights | Chooses which highlight leads. All three come from the innings scorecard. |
 

@@ -74,7 +74,9 @@ The public calendar supplies fixtures and recent results. Cricsheet supplies del
 
 Team profiles combine dated selection and match sources. The XI determines the bench only when the source confirms a lineup. Known unavailable players are identified separately. Published team data and the demo simulator's roster have separate models.
 
-Rankings load once at startup from a complete JSON snapshot. The loader validates every division, format, category, row and source link before using an optional replacement edition. The API caches this read-only data separately from the sequenced match events. Ranking questions select the No. 1 row from this same snapshot. Provider delays or outages do not impede the demo feed. For continuous updates, a production importer can validate and publish replacement editions from a licensed feed, with freshness monitoring and an immutable revision history.
+Rankings start from a complete validated JSON snapshot. A background job polls the ICC’s public feed in batches of four with bounded responses and timeouts. Each table carries its publisher date; older or invalid responses leave the last valid table in place. Valid results are persisted together to SQLite. The ranking page and Ask read the same in-memory tables immediately, including while the provider is unavailable. Staff can pin a validated replacement edition.
+
+Ask questions about an international match use its selected match ID and read normalized match details. The service computes answers from the available innings and individual figures, and declines requests that need missing data. Ranking questions resolve to a division, format and category, then use the rank-one row or rows. These answers use no language model. In the demo, a configured model may classify unfamiliar wording into a fixed set of supported intents. Facts and numeric answers come from the match record.
 
 ## WebSocket ordering and recovery
 

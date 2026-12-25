@@ -146,7 +146,7 @@ test('the service worker displays wicket pushes and focuses the match on click',
     location: { origin: 'https://krikbuzz.example.test' },
     clients: {
       matchAll: async () => [{
-        url: 'https://krikbuzz.example.test/#match', focus() { focused = true; },
+        url: 'https://krikbuzz.example.test/demo#match', focus() { focused = true; },
       }],
     },
   };

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createMatchServer } from '../src/app.js';
 import { createCricketReference, validateRankingSnapshot } from '../src/cricket-reference.js';
+import { openStore } from '../src/store.js';
 
 test('the ICC snapshot covers supported divisions, formats and all four ranking categories', () => {
   const { overview } = createCricketReference();
@@ -58,6 +60,10 @@ test('reference pages and number-one answers share the verified snapshot', async
     ['Who is the number one ODI team?', 'India'],
     ['Which is the number one T20I team?', 'England'],
     ['What is the top women’s ODI team?', 'Australia'],
+    ['Who is #1 in Test batting?', snapshot.groups.find(group => group.format === 'test' &&
+      group.division === 'mens' && group.category === 'batting').rows[0].name],
+    ['Who is No.1 ODI all‑rounder?', snapshot.groups.find(group => group.format === 'odi' &&
+      group.division === 'mens' && group.category === 'allrounder').rows[0].name],
   ]) {
     const response = await fetch(base + '/api/matches/demo/ask', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
@@ -66,5 +72,48 @@ test('reference pages and number-one answers share the verified snapshot', async
     const { answer } = await response.json();
     assert.ok(answer.includes(expected), answer);
     assert.ok(answer.includes(snapshot.capturedAt), answer);
+  }
+  const response = await fetch(base + '/api/international/ask', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question: 'Who is number one T20 bowler?' }),
+  });
+  assert.match((await response.json()).answer, /^Rashid Khan is the ICC No\. 1 men’s T20I bowler/);
+});
+
+test('refreshes ICC ranking answers and restores the last good tables after restart', async () => {
+  const store = openStore(':memory:');
+  const config = {
+    enabled: true, now: () => Date.parse('2026-12-25T10:00:00Z'),
+    fetcher: async url => {
+      if (url.hostname === 'www.icc-cricket.com') {
+        return new Response('"clientId":"publicWidgetId","siBaseUrl":"https://assets-icc.sportz.io/"');
+      }
+      if (url.searchParams.get('client_id') !== 'publicWidgetId' || url.searchParams.get('comp_type') !== 't20w' ||
+          url.searchParams.get('type') !== 'bowl') return new Response(null, { status: 503 });
+      const rank = Array.from({ length: 5 }, (_, index) => ({
+        no: String(index + 1), 'Player-name': 'Published Bowler ' + String.fromCharCode(65 + index),
+        Country_name: 'Example Team', Points: String(900 - index),
+      }));
+      return Response.json({ data: { 'bat-rank': { rank_date: '2026-12-25', rank } } });
+    },
+  };
+  const question = 'Who is the No. 1 women’s T20 bowler?';
+  const reference = createCricketReference(undefined, store, config);
+  let restored;
+  try {
+    for (let count = 0; count < 100 && !reference.answer(question).startsWith('Published Bowler A'); count++) await delay(10);
+    assert.equal(reference.answer(question), 'Published Bowler A is the ICC No. 1 women’s T20I bowler.');
+    assert.match(reference.answer('Who is the No. 1 Test bowler?'), /snapshot/);
+    assert.equal(reference.overview.groups.find(group => group.division === 'womens' &&
+      group.format === 't20i' && group.category === 'bowling').publishedAt, '2026-12-25');
+    reference.stop();
+    restored = createCricketReference(undefined, store, {
+      ...config, fetcher: async () => new Response(null, { status: 503 }),
+    });
+    assert.equal(restored.answer(question), reference.answer(question));
+  } finally {
+    restored?.stop();
+    reference.stop();
+    store.db.close();
   }
 });

@@ -20,6 +20,7 @@ const config = {
   },
   relay,
   worldRankingsPath: env.CRICKET_RANKINGS_PATH,
+  rankings: { enabled: env.CRICKET_RANKINGS_REFRESH !== 'false' },
   international: {
     enabled: env.INTERNATIONAL_FEED_ENABLED !== 'false',
     liveKey: env.CRICKET_LIVE_API_KEY, liveAccess: env.CRICKET_LIVE_ACCESS || 't',

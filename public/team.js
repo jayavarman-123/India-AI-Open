@@ -63,13 +63,15 @@ function render() {
   document.title = team.name + ' squad · Krikbuzz Live';
   $('profile-flag').textContent = team.flag;
   $('profile-name').textContent = team.name;
-  $('team-rank-date').textContent = 'ICC snapshot captured ' + dateLabel(team.rankingsDate);
+  $('team-rank-date').textContent = 'ICC men’s team rankings';
   $('team-ranks').replaceChildren(...team.ranks.map(row => {
     const card = element('article', undefined, 'leader-card');
     card.append(
       element('span', formatNames[row.format], 'leader-format'),
-      element('strong', row.rank === null ? 'Outside snapshot' : 'No. ' + row.rank),
+      element('strong', row.rank === null ? 'Outside top five' : 'No. ' + row.rank),
       element('p', row.rating === null ? 'See the full ICC table' : row.rating + ' rating', 'reference-meta'),
+      element('p', row.publishedAt ? 'Ranking dated ' + dateLabel(row.publishedAt)
+        : 'Snapshot captured ' + dateLabel(team.rankingsDate), 'reference-meta'),
       sourceLink('/rankings?division=mens&format=' + row.format + '&category=team', 'Team rankings'),
     );
     return card;

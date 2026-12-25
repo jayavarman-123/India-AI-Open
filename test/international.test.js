@@ -134,6 +134,23 @@ test('asynchronous feed publishes real matches, preserves the demo API, and expo
   const detail = await response.json();
   assert.equal(detail.result, 'India won by 30 runs');
   assert.equal(detail.score[0].runs, 191);
+  const archived = state.results.find(match => match.date === '2026-12-21');
+  const ask = (path, question) => fetch(root + '/api/international' + path + '/ask', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+  });
+  for (const [path, question, expected] of [
+    ['', 'Who is the top scorer?', /Select an international match/],
+    ['/' + recent.id, 'Who won?', /India won by 30 runs/],
+    ['/' + recent.id, 'What was the score?', /India 191\/8 .*Sri Lanka 161\/7/],
+    ['/' + recent.id, 'Who was player of the match?', /^Ishan Kishan$/],
+    ['/' + recent.id, 'Who scored the most runs in this match?', /does not include/],
+    ['/' + archived.id, 'Who is the top scorer?', /^AB Batter — 4 runs/],
+  ]) {
+    const answer = await ask(path, question);
+    assert.equal(answer.status, 200);
+    assert.match((await answer.json()).answer, expected);
+  }
+  assert.equal((await ask('/cs-000', 'Who won?')).status, 404);
   assert.equal((await fetch(root + '/api/international/anything')).status, 404);
   assert.equal((await (await fetch(root + '/api/matches')).json()).matches[0].id, 'demo');
 });

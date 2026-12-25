@@ -9,7 +9,7 @@ const calendarMs = 5 * 60_000;
 const archiveMs = 3 * 60 * 60_000;
 const liveMs = 60_000;
 
-async function getBytes(url, limit, fetcher, headers = {}) {
+export async function getBytes(url, limit, fetcher, headers = {}) {
   let current = new URL(url);
   const origin = current.origin;
   const signal = AbortSignal.timeout(9_000);
@@ -125,7 +125,7 @@ export function createInternationalFeed({ sql }, {
 } = {}) {
   if (liveKey && !['t', 'p'].includes(liveAccess)) throw new Error('Set CRICKET_LIVE_ACCESS to t or p.');
   const saved = new Map();
-  for (const row of sql('SELECT source, fetched_at, payload FROM international_feed').all()) {
+  for (const row of sql("SELECT source, fetched_at, payload FROM international_feed WHERE source IN ('calendar', 'archive', 'live')").all()) {
     try {
       const entries = JSON.parse(row.payload);
       if (Array.isArray(entries)) saved.set(row.source, { time: row.fetched_at, entries });

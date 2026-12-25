@@ -1,4 +1,5 @@
 import { $, dateLabel, element, formatNames, getReference } from './reference-ui.js';
+import { setupAsk } from './ask.js';
 
 const divisions = { mens: 'Men’s', womens: 'Women’s' };
 const statuses = {
@@ -186,10 +187,16 @@ function sourceAnchor(source, caption = source.name) {
   return link;
 }
 
+function updateAskContext(teams) {
+  $('ask-context').textContent = teams ? 'Selected match · ' + teams.join(' vs ') : 'ICC rankings or a match you select';
+  for (const chip of document.querySelectorAll('[data-match-question]')) chip.hidden = !teams;
+}
+
 function renderDetail(announce) {
   const currentInnings = [...$('detail-body').querySelectorAll('details[open]')].map(element => element.dataset.innings);
   $('match-detail').hidden = false;
   $('detail-title').textContent = detail.teams.join(' vs ');
+  updateAskContext(detail.teams);
   const status = element('p', detail.result || (detail.status === 'pending' ? 'Result awaiting publication' : statuses[detail.status]), 'card-result');
   status.dataset.status = detail.status;
   const body = [status, facts(detail)];
@@ -203,6 +210,10 @@ function renderDetail(announce) {
   } else {
     body.push(element('p', 'Scores will appear when supplied by the match sources.', 'card-meta'));
   }
+  const ask = element('button', 'Ask about this match', 'button button-quiet');
+  ask.type = 'button';
+  ask.addEventListener('click', () => $('question').focus());
+  body.push(ask);
   const sources = element('div', undefined, 'detail-sources');
   for (const source of detail.sources) {
     const anchor = sourceAnchor(source);
@@ -240,6 +251,7 @@ async function loadDetails(id, announce = false) {
 function selectMatch(id) {
   selected = id;
   detail = null;
+  updateAskContext(data?.[phase].find(match => match.id === id)?.teams);
   saveLocation();
   renderList();
   void loadDetails(id, true);
@@ -250,6 +262,7 @@ $('close-detail').addEventListener('click', () => {
   detailRequest++;
   selected = null;
   detail = null;
+  updateAskContext();
   $('match-detail').hidden = true;
   saveLocation();
   renderList();
@@ -298,6 +311,7 @@ $('match-format').addEventListener('change', () => renderList());
 $('match-division').addEventListener('change', () => renderList());
 $('match-search').addEventListener('input', () => renderList());
 $('retry-matches').addEventListener('click', load);
+setupAsk(() => selected ? '/api/international/' + encodeURIComponent(selected) + '/ask' : '/api/international/ask');
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearTimeout(timer);
   else void load();

@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { teams as demoTeams } from './cricket.js';
 import { teamProfiles, worldRecords } from './reference/profiles.js';
+import { startIccRankings } from './icc-rankings.js';
 
 const checkedIn = new URL('./reference/rankings.json', import.meta.url);
 const formatLabels = { test: 'Test', odi: 'ODI', t20i: 'T20I' };
+const categoryLabels = { batting: 'batter', bowling: 'bowler', allrounder: 'all-rounder', team: 'team' };
 const categories = ['team', 'batting', 'bowling', 'allrounder'];
 const formats = { mens: ['test', 'odi', 't20i'], womens: ['odi', 't20i'] };
 const expected = new Set(Object.entries(formats).flatMap(([division, matches]) =>
@@ -19,34 +21,37 @@ function safeSource(value) {
   return parsed?.protocol === 'https:' && !parsed.username && !parsed.password;
 }
 
+function validateRankingGroup({ division, format, category, source, rows, publishedAt }) {
+  const key = [division, format, category].join('/');
+  if (!expected.has(key) || !safeSource(source) || (publishedAt !== undefined && !isoDate(publishedAt)) ||
+      !Array.isArray(rows) || !rows.length || rows.length > 250) {
+    throw new Error('Invalid ranking table: ' + key);
+  }
+  const names = new Set();
+  const normalized = rows.map(({ rank, name, team, rating }, index) => {
+    const previousRank = rows[index - 1]?.rank;
+    const previousRating = rows[index - 1]?.rating;
+    const identity = team + '/' + name;
+    const validPlace = rank === index + 1 || (index > 0 && rank === previousRank);
+    if (!validPlace || !Number.isInteger(rating) || rating < 0 || (index > 0 && rating > previousRating) ||
+        !text(name, 100) || !text(team, 80) || names.has(identity)) {
+      throw new Error('Invalid ranking row in ' + key + ' at index ' + index);
+    }
+    names.add(identity);
+    return { rank, name, team, rating };
+  });
+  return { division, format, category, source, rows: normalized, ...(publishedAt ? { publishedAt } : {}) };
+}
+
 export function validateRankingSnapshot(value) {
   if (!value || !isoDate(value.capturedAt) || !text(value.publisher, 100) ||
       !safeSource(value.overview) || !Array.isArray(value.groups) || value.groups.length !== expected.size) {
     throw new Error('Invalid world ranking snapshot metadata.');
   }
-  const seen = new Set();
-  const groups = value.groups.map(({ division, format, category, source, rows }) => {
-    const key = [division, format, category].join('/');
-    if (!expected.has(key) || seen.has(key) || !safeSource(source) ||
-        !Array.isArray(rows) || !rows.length || rows.length > 250) {
-      throw new Error('Invalid ranking table: ' + key);
-    }
-    seen.add(key);
-    const names = new Set();
-    const normalized = rows.map(({ rank, name, team, rating }, index) => {
-      const previousRank = rows[index - 1]?.rank;
-      const previousRating = rows[index - 1]?.rating;
-      const identity = team + '/' + name;
-      const validPlace = rank === index + 1 || (index > 0 && rank === previousRank);
-      if (!validPlace || !Number.isInteger(rating) || rating < 0 || (index > 0 && rating > previousRating) ||
-          !text(name, 100) || !text(team, 80) || names.has(identity)) {
-        throw new Error('Invalid ranking row in ' + key + ' at index ' + index);
-      }
-      names.add(identity);
-      return { rank, name, team, rating };
-    });
-    return { division, format, category, source, rows: normalized };
-  });
+  const groups = value.groups.map(validateRankingGroup);
+  if (new Set(groups.map(({ division, format, category }) => [division, format, category].join('/'))).size !== expected.size) {
+    throw new Error('Duplicate ranking table.');
+  }
   return { capturedAt: value.capturedAt, publisher: value.publisher, overview: value.overview, groups };
 }
 
@@ -55,41 +60,53 @@ function readSnapshot(path) {
 }
 
 function leaderAnswer(snapshot, question) {
-  const query = question.toLowerCase().replace(/[’']/g, '');
-  if (!/\b(?:number\s*(?:one|1)|no\.?\s*1|top|best)(?!\s*\d)\b|#1\b/.test(query)) return null;
-  // A ranking answer is available only when both format and category are explicit.
-  const format = /\b(?:t20i?|twenty20)\b/.test(query) ? 't20i'
-    : /\b(?:odis?|one[ -]day)\b/.test(query) ? 'odi'
-    : /\btests?\b/.test(query) ? 'test' : null;
-  const category = /\ball[ -]?rounders?\b/.test(query) ? 'allrounder'
-    : /\bbowl(?:ers?|ing)\b/.test(query) ? 'bowling'
-    : /\b(?:batters?|batting|batsm[ae]n)\b/.test(query) ? 'batting'
-    : /\bteams?\b/.test(query) ? 'team' : null;
-  if (!format || !category) return null;
+  const query = question.toLowerCase().replace(/[’']/g, '').replace(/[‐‑–—]/g, '-');
+  const first = /\b(?:number\s*(?:one|1)|no\.?\s*1|top|best|ranked\s*(?:first|1st)|1st[ -]ranked)\b|#\s*1\b/.test(query);
+  if (!first || /\btop\s+(?!1\b)\d+\b/.test(query) || /\b(?:will|would|predict|odds)\b/.test(query)) return null;
+  const requestedFormats = Object.entries({
+    t20i: /\b(?:t20i?s?|twenty20)\b/, odi: /\b(?:odis?|one[ -]day)\b/, test: /\btests?\b/,
+  }).filter(([, pattern]) => pattern.test(query)).map(([format]) => format);
+  const requestedCategories = Object.entries({
+    allrounder: /\ball[ -]?rounders?\b/, bowling: /\bbowl(?:ers?|ing)\b/,
+    batting: /\b(?:batters?|batting|batsm[ae]n|batswom[ae]n|batspeople)\b/, team: /\bteams?\b/,
+  }).filter(([, pattern]) => pattern.test(query)).map(([category]) => category);
+  if (!requestedFormats.length || !requestedCategories.length) return null;
+  if (requestedFormats.length !== 1 || requestedCategories.length !== 1) return 'Ask for one format and one ranking category at a time.';
+  const [format] = requestedFormats;
+  const [category] = requestedCategories;
   const division = /\b(?:womens?|female)\b/.test(query) ? 'womens' : 'mens';
   const gender = division === 'mens' ? 'men’s' : 'women’s';
   const group = snapshot.groups.find(item => item.format === format && item.division === division && item.category === category);
-  if (!group) return 'The ICC snapshot does not include ' + gender + ' ' + formatLabels[format] + ' rankings.';
+  if (!group) return 'There is no ' + gender + ' ' + formatLabels[format] + ' table in the ICC rankings.';
   const leaders = group.rows.filter(row => row.rank === 1);
-  const names = leaders.map(row => category === 'team' ? row.name : row.name + ' (' + row.team + ')').join(' and ');
-  return 'In the ICC snapshot captured ' + snapshot.capturedAt + ', ' + names +
-    (leaders.length === 1 ? ' is' : ' share') + ' No. 1 in ' + gender + ' ' + formatLabels[format] + ' ' +
-    (category === 'allrounder' ? 'all-rounder' : category) + ' rankings with a rating of ' + leaders[0].rating + '.';
+  const names = leaders.map(row => row.name).join(' and ');
+  const ranking = gender + ' ' + formatLabels[format] + ' ' + categoryLabels[category];
+  const answer = leaders.length === 1
+    ? names + ' is the ICC No. 1 ' + ranking
+    : names + ' share No. 1 in the ICC ' + ranking + ' rankings';
+  return answer + (group.publishedAt ? '.' : ' (' + snapshot.capturedAt + ' snapshot).');
 }
 
-export function createCricketReference(path) {
+export function createCricketReference(path, store, config) {
   let snapshot = readSnapshot(checkedIn);
+  let pinned = false;
   if (path) {
     try {
       const supplied = readSnapshot(path);
       if (supplied.capturedAt < snapshot.capturedAt) throw new Error('An older edition cannot replace the bundled snapshot.');
       snapshot = supplied;
+      pinned = true;
     } catch {
       console.warn(JSON.stringify({ event: 'world_rankings_override_rejected' }));
     }
   }
+  const stop = config?.enabled && store && !pinned ? startIccRankings({
+    ...config, sql: store.sql, snapshot, validate: validateRankingSnapshot, validateGroup: validateRankingGroup,
+    publish: value => { snapshot = value; },
+  }) : () => {};
   return {
-    overview: { ...snapshot, records: worldRecords },
+    stop,
+    get overview() { return { ...snapshot, records: worldRecords }; },
     answer: question => leaderAnswer(snapshot, question),
     team(code) {
       if (typeof code !== 'string' || !/^[a-z]{3}$/i.test(code)) return null;
@@ -105,7 +122,8 @@ export function createCricketReference(path) {
       const ranks = snapshot.groups.filter(group => group.division === 'mens' && group.category === 'team')
         .map(group => {
           const row = group.rows.find(entry => entry.name === profile.name);
-          return { format: group.format, rank: row?.rank ?? null, rating: row?.rating ?? null, source: group.source };
+          return { format: group.format, rank: row?.rank ?? null, rating: row?.rating ?? null, source: group.source,
+            publishedAt: group.publishedAt ?? null };
         });
       const demo = demoTeams.find(entry => entry.code === normalized);
       return {
