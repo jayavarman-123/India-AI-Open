@@ -229,7 +229,9 @@ test('AI commentary cannot delay the live ball or inject numbers into score answ
       generations++;
       reply = await commentary.promise;
     }
-    if (task.startsWith('Classify')) reply = input.question.includes('most runs') ? 'top_scorer' : 'The score is 999.';
+    if (task.startsWith('Classify')) {
+      reply = input.question.includes('most runs') ? 'top_scorer' : 'run_rate';
+    }
     if (task.startsWith('Moderate')) reply = 'block';
     return Response.json({ choices: [{ message: { content: reply } }] });
   };
@@ -249,8 +251,12 @@ test('AI commentary cannot delay the live ball or inject numbers into score answ
     commentary.resolve(template);
     const update = await client.matching(message => message.type === 'commentary' && message.seq === ball.seq);
     assert.equal(update.commentary, template.replace('{batter}', ball.batter));
-    const { data: asked } = await app.post(match + '/ask', { question: 'Which player has the most runs so far?' });
-    assert.equal(asked.answer, ball.batter + ' leads with 4 runs.');
+    for (const question of ['Which player has accumulated the most runs so far?', 'Among the batters, who has the most runs?']) {
+      const { data: asked } = await app.post(match + '/ask', { question });
+      assert.equal(asked.answer, ball.batter + ' leads with 4 runs.');
+    }
+    const { data: mislabeled } = await app.post(match + '/ask', { question: 'How many dismissals have we seen?' });
+    assert.match(mislabeled.answer, /don’t have data/);
     const { data: unknown } = await app.post(match + '/ask', { question: 'How tall is the scoreboard?' });
     assert.match(unknown.answer, /don’t have data/);
     assert.doesNotMatch(unknown.answer, /999/);

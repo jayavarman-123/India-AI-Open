@@ -36,6 +36,7 @@ const config = {
   },
   ai: {
     key: env.AI_API_KEY, model: env.AI_MODEL,
+    structuredCommentary: env.AI_STRUCTURED_COMMENTARY === 'true',
     baseUrl: env.AI_BASE_URL || 'https://api.groq.com/openai/v1',
   },
 };

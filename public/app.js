@@ -461,10 +461,11 @@ function handleMessage(message, activeSocket) {
 
 function scheduleReconnect(delay = reconnectDelay) {
   clearTimeout(reconnectTimer);
+  const retryIn = Math.round(delay * (.8 + Math.random() * .4));
   reconnectTimer = setTimeout(() => {
     if (initialized) connect();
     else void bootstrap();
-  }, delay);
+  }, retryIn);
   reconnectDelay = Math.min(reconnectDelay * 2, 10000);
 }
 

@@ -92,3 +92,20 @@ test('configured AI accepts fixed decision labels and cannot return its own numb
   assert.equal(await mock.moderation('you idiot'), 'block');
   assert.equal(calls.length, 6);
 });
+
+test('structured commentary verifies both schema output and exact delivery facts', async () => {
+  const line = '{batter} adds a single.';
+  const replies = [JSON.stringify({ line }), JSON.stringify({ line: '{batter} score: 999.' })];
+  const ai = createAI({
+    key: 'mock-key', model: 'mock-model', baseUrl: 'https://llm.invalid/v1', structuredCommentary: true,
+    fetcher: async (_url, init) => {
+      const { response_format: format } = JSON.parse(init.body);
+      assert.equal(format.type, 'json_schema');
+      assert.deepEqual(format.json_schema.schema.properties.line.enum, [line]);
+      return Response.json({ choices: [{ message: { content: replies.shift() } }] });
+    },
+  });
+  const grammar = { delivery: { outcome: '1', runs: 1, legal: true }, openings: [''], statements: [line] };
+  assert.equal(await ai.commentary(grammar), line);
+  assert.equal(await ai.commentary(grammar), null);
+});

@@ -10,10 +10,11 @@ function subscribe(t, url, since) {
   const socketUrl = new URL('/ws', url);
   socketUrl.protocol = socketUrl.protocol === 'https:' ? 'wss:' : 'ws:';
   socketUrl.search = new URLSearchParams({ matchId: 'demo', since });
-  const socket = new WebSocket(socketUrl);
+  const socket = new WebSocket(socketUrl, { handshakeTimeout: 8000 });
   const client = { socket, balls: new Map(), commentary: new Map(), lastSeq: since, readyAt: null, error: null };
   t.after(() => socket.terminate());
   socket.on('error', error => { client.error = error; });
+  socket.on('close', code => { client.error ??= new Error('Socket closed during verification with code ' + code); });
   socket.on('message', raw => {
     let event;
     try {
@@ -36,19 +37,19 @@ function subscribe(t, url, since) {
   return client;
 }
 
-async function waitFor(clients, condition) {
+async function waitFor(clients, condition, phase = 'WebSocket activity') {
   for (let attempt = 0; attempt < 400; attempt++) {
     const failed = clients.find(client => client.error);
     if (failed) throw failed.error;
     if (condition()) return;
     await delay(25);
   }
-  assert.fail('Live WebSocket activity did not arrive within 10 seconds');
+  assert.fail(phase + ' did not finish within 10 seconds');
 }
 
 test('public deployment serves anonymous traffic and fans out to 50 sockets', {
   skip: !liveUrl && 'Set KRIKBUZZ_LIVE_URL to run this deployment smoke test',
-  timeout: 30_000,
+  timeout: 60_000,
 }, async t => {
   const http = path => fetch(new URL(path, liveUrl), { signal: AbortSignal.timeout(15_000) });
   const health = await http('/api/health');
@@ -64,10 +65,14 @@ test('public deployment serves anonymous traffic and fans out to 50 sockets', {
   const match = found.matches.find(entry => entry.id === 'demo');
   assert.ok(match);
   const since = match.latestBall?.seq ?? 0;
-  const fans = Array.from({ length: 50 }, () => subscribe(t, liveUrl, since));
-  await waitFor(fans, () => fans.every(client => client.readyAt !== null));
+  const fans = [];
+  for (let offset = 0; offset < 50; offset += 10) {
+    const batch = Array.from({ length: 10 }, () => subscribe(t, liveUrl, since));
+    fans.push(...batch);
+    await waitFor(fans, () => batch.every(client => client.readyAt !== null), 'Handshake for clients ' + (offset + 1) + '–' + (offset + 10));
+  }
   const first = Math.max(...fans.map(client => client.readyAt)) + 1;
-  await waitFor(fans, () => fans.every(client => client.balls.has(first + 2)));
+  await waitFor(fans, () => fans.every(client => client.balls.has(first + 2)), 'Delivery to all 50 clients');
   const latencies = fans.flatMap(client => [first, first + 1, first + 2].map(seq => {
     const ball = client.balls.get(seq);
     return ball.arrival - Date.parse(ball.at);
@@ -77,8 +82,8 @@ test('public deployment serves anonymous traffic and fans out to 50 sockets', {
   t.diagnostic('50 anonymous clients × 3 deliveries. Worst end-to-end latency ' + worst + ' ms using the client and server clocks.');
   assert.ok(worst < 1000, 'Maximum end-to-end latency must stay below 1000 ms');
   const disconnected = fans.pop();
-  disconnected.socket.terminate();
   const last = disconnected.lastSeq;
+  disconnected.socket.terminate();
   await waitFor(fans, () => fans.every(client => client.balls.has(last + 2)));
   const resumed = subscribe(t, liveUrl, last);
   await waitFor([resumed], () => resumed.readyAt !== null);

@@ -2,7 +2,7 @@ import express from 'express';
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { createAI, localIntent, answerFromFacts } from './ai.js';
+import { createAI, groundedIntent, answerFromFacts } from './ai.js';
 import { createAuth, emailAddress, rateLimit, validPassword } from './auth.js';
 import { buckets, bucketFor, delivery, maxOvers, predictionWindow, summaryLines, teams, topScorers } from './cricket.js';
 import { createCommentary } from './commentary.js';
@@ -424,8 +424,7 @@ export async function createMatchServer({
     if (!question) return fail(res, 400, 'Enter a question of 1–300 characters.');
     const worldAnswer = reference.answer(question);
     if (worldAnswer) return res.json({ answer: worldAnswer });
-    const intent = localIntent(question);
-    const classified = intent === 'unsupported' ? await ai.intent(question) ?? 'unsupported' : intent;
+    const classified = await groundedIntent(ai, question);
     const ball = latest;
     const scores = ball ? [ball.score, ball.score.firstInnings].filter(Boolean) : [];
     res.json({ answer: answerFromFacts(classified, ball, topScorers(scores)) });

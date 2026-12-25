@@ -118,6 +118,8 @@ In a browser that supports speech recognition, choose **Voice** in Ask the Match
 
 The server accepts an OpenAI-compatible chat-completions provider. Set `AI_BASE_URL` to the provider's API root and `AI_MODEL` to a chat model available on your account. The default API root is Groq. Requests have a 2.2-second timeout and share a maximum of eight in-flight model calls. Provider credentials stay on the server.
 
+Set `AI_STRUCTURED_COMMENTARY=true` if the selected model and endpoint support strict JSON schema responses. A local llama.cpp endpoint can serve the same interface on loopback. The server checks the output against the current delivery facts in either mode.
+
 | Use | Data sent to the provider | How the model output is used |
 | --- | --- | --- |
 | Delivery commentary | Delivery outcome, runs, legality, and a restricted phrase list using a batter placeholder | Composes a line that must match the given facts and phrase list. The first delivery can publish with a local line while generation runs. Valid templates are stored and filled in from each later delivery. |
@@ -139,7 +141,7 @@ The tests cover cricket scoring, API contracts, reconnect ordering, a local 50-c
 KRIKBUZZ_LIVE_URL=https://your-service.onrender.com node --test test/live.test.js
 ```
 
-In PowerShell, set `$env:KRIKBUZZ_LIVE_URL = "https://your-service.onrender.com"` first, then run `node --test test/live.test.js`. The URL check opens 50 anonymous sockets. Set `KRIKBUZZ_REQUIRE_AI=1` for the same run to require observed LLM commentary.
+In PowerShell, set `$env:KRIKBUZZ_LIVE_URL = "https://your-service.onrender.com"` first, then run `node --test test/live.test.js`. The check establishes 50 anonymous connections in groups of ten, then measures the same three live deliveries across all 50 open sockets and checks reconnect replay. Set `KRIKBUZZ_REQUIRE_AI=1` to also require observed LLM commentary.
 
 ## Run in Docker
 
