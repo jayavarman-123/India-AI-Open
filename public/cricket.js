@@ -2,6 +2,7 @@ import { $, dateLabel, element, formatNames } from './reference-ui.js';
 import { setupAsk } from './ask.js';
 import { setupMatchTabs, showOvers, squadView } from './match-details.js';
 import { currentAccount } from './browser-account.js';
+import { findInternationalMatches } from './match-search.js';
 
 const divisions = { mens: 'Men’s', womens: 'Women’s' };
 const statuses = {
@@ -82,7 +83,7 @@ function cardFor(match) {
     button.append(result);
   }
   button.append(element('p', dateText(match) + (match.venue ? ' · ' + match.venue : ''), 'card-meta'));
-  button.addEventListener('click', () => selectMatch(match.id));
+  button.addEventListener('click', () => selectMatch(match));
   card.append(button);
   return card;
 }
@@ -99,10 +100,9 @@ function renderList(force = false) {
   $('live-count').textContent = live.length;
   const format = $('match-format').value;
   const division = $('match-division').value;
-  const team = $('match-search').value.trim().toLowerCase();
-  const matches = phase === 'live' ? live : data[phase];
-  const rows = matches.filter(match => (!format || format === match.format) && (!division || division === match.division) &&
-    (!team || [...match.teams, match.series].join(' ').toLowerCase().includes(team)));
+  const query = $('match-search').value.trim();
+  const { rows, outsideView } = findInternationalMatches({ ...data, live }, phase, { format, division, query });
+  if (outsideView) $('matches-heading').textContent = 'Search results';
   const key = JSON.stringify([phase, selected, rows]);
   if (force || lastRows !== key) {
     const focused = document.activeElement?.dataset.match;
@@ -111,10 +111,19 @@ function renderList(force = false) {
     lastRows = key;
   }
   const message = $('match-state');
-  message.hidden = rows.length > 0;
+  message.hidden = rows.length > 0 && !query;
+  if (outsideView) {
+    message.textContent = 'No matches in this tab. Showing ' + rows.length + (rows.length === 1 ? ' match' : ' matches') + ' from other tabs.';
+    return;
+  }
+  if (query && rows.length) {
+    message.textContent = rows.length + (rows.length === 1 ? ' match found' : ' matches found') + ' in this tab.';
+    return;
+  }
   if (rows.length) return;
-  if (phase === 'live' && !liveAvailable) message.textContent = 'Live international scores are currently unavailable.';
-  else if (format || division || team) message.textContent = 'No matches fit these filters.';
+  if (query) message.textContent = 'No published matches fit this search and the selected filters.';
+  else if (phase === 'live' && !liveAvailable) message.textContent = 'Live international scores are currently unavailable.';
+  else if (format || division) message.textContent = 'No matches fit these filters.';
   else if (phase === 'live') message.textContent = 'No international matches are live right now.';
   else if (data.status.syncing) message.textContent = 'Syncing international matches…';
   else if (data.status.calendar.stale && !data.status.calendar.updatedAt) message.textContent = 'The source is temporarily unavailable. The next refresh will retry.';
@@ -290,11 +299,11 @@ async function loadDetails(id, announce = false) {
   }
 }
 
-function selectMatch(id) {
+function selectMatch({ id, teams }) {
   if (id !== selected) selectDetailTab('international-score-tab');
   selected = id;
   detail = null;
-  updateAskContext(data?.[phase].find(match => match.id === id)?.teams);
+  updateAskContext(teams);
   saveLocation();
   renderList();
   void loadDetails(id, true);

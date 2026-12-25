@@ -9,9 +9,21 @@ import { createInternationalFeed } from '../src/international-feed.js';
 import { normalizeLiveEvent } from '../src/international-live.js';
 import { normalizeInnings, readCricsheetArchive } from '../src/international-scorecards.js';
 import { openStore } from '../src/store.js';
+import { findInternationalMatches } from '../public/match-search.js';
 
 const time = Date.parse('2026-12-25T10:00:00Z');
 const season = seasonAt('2026-12-25');
+test('team search spans the available lists when a tab has no match and keeps the selected filters', () => {
+  const fixture = { id: 'fixture', teams: ['India', 'Sri Lanka'], format: 't20i', division: 'womens', series: 'Sri Lanka tour of India' };
+  const result = { id: 'result', teams: ['India', 'Australia'], format: 'test', division: 'mens', series: 'Border–Gavaskar Trophy' };
+  const lists = { live: [], upcoming: [fixture], results: [result] };
+  assert.deepEqual(findInternationalMatches(lists, 'live', { query: 'SL vs IND' }), { rows: [fixture], outsideView: true });
+  assert.deepEqual(findInternationalMatches(lists, 'live', { query: 'India', division: 'mens' }), { rows: [result], outsideView: true });
+  assert.deepEqual(findInternationalMatches(lists, 'results', { query: 'gavaskar border', format: 'test' }), { rows: [result], outsideView: false });
+  assert.deepEqual(findInternationalMatches(lists, 'live', { query: 'India', format: 'odi' }), { rows: [], outsideView: false });
+  assert.deepEqual(findInternationalMatches(lists, 'live', { query: '' }), { rows: [], outsideView: false });
+});
+
 const tourTitle = 'Sri Lankan cricket team in India in 2026–27';
 const tourPath = 'Sri_Lankan_cricket_team_in_India_in_2026–27';
 const columns = '<tr><th>No.</th><th>Date</th><th>Venue</th><th>Result</th></tr>';

@@ -20,6 +20,16 @@ export function setupAsk(endpoint) {
   const source = dialog.querySelector('[data-record-source]');
   const close = dialog.querySelector('button');
   const voice = section.querySelector('#voice-status');
+  const uploadButton = document.createElement('button');
+  uploadButton.type = 'button';
+  uploadButton.className = 'text-button voice-upload';
+  uploadButton.textContent = 'Use audio file';
+  uploadButton.hidden = true;
+  const audioInput = document.createElement('input');
+  audioInput.type = 'file';
+  audioInput.accept = 'audio/*';
+  audioInput.hidden = true;
+  voice.after(uploadButton, audioInput);
   let request;
   let returnFocus;
   close.addEventListener('click', () => dialog.close());
@@ -38,6 +48,7 @@ export function setupAsk(endpoint) {
     },
     Recognition: window.SpeechRecognition ?? window.webkitSpeechRecognition,
     recording: browserRecording(),
+    uploadButton, audioInput,
   });
 
   form.addEventListener('submit', async event => {

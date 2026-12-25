@@ -24,16 +24,33 @@ function waveFile(samples) {
 }
 
 export function browserRecording() {
-  const Audio = window.AudioContext ?? window.webkitAudioContext;
   const Offline = window.OfflineAudioContext ?? window.webkitOfflineAudioContext;
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !Audio || !Offline) return null;
+  if (!Offline) return null;
+  const canCapture = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
   let enabled = false;
-  void fetch('/api/voice', { signal: AbortSignal.timeout(5000) }).then(response => response.json())
-    .then(result => { enabled = result.enabled === true; }).catch(() => {});
+  let checking;
+  function ready() {
+    if (checking) return checking;
+    checking = fetch('/api/voice', { signal: AbortSignal.timeout(5000) }).then(response => response.json())
+      .then(result => (enabled = result.enabled === true), () => (enabled = false))
+      .finally(() => { checking = undefined; });
+    return checking;
+  }
+  void ready();
   return {
+    canCapture, ready,
     available: () => enabled,
-    async start() {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+    async start(signal) {
+      signal.throwIfAborted();
+      const microphone = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } }).then(stream => {
+        if (signal.aborted) {
+          stream.getTracks().forEach(track => track.stop());
+          signal.throwIfAborted();
+        }
+        return stream;
+      });
+      const stream = await Promise.race([microphone, new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true }))]);
       const chunks = [];
       let recorder;
       const stopTracks = () => stream.getTracks().forEach(track => track.stop());
@@ -54,20 +71,25 @@ export function browserRecording() {
         throw error;
       }
     },
-    async transcribe(blob) {
+    async transcribe(blob, { uploaded = false } = {}) {
       if (!blob.size) throw new Error('No speech was recorded. Try again.');
-      const context = new Audio();
+      if (blob.size > 4 * 1024 * 1024) throw new Error('Choose a short audio file of up to 4 MB.');
+      const decoder = new Offline(1, 1, sampleRate);
       let decoded;
-      try { decoded = await context.decodeAudioData(await blob.arrayBuffer()); }
-      finally { await context.close(); }
-      const length = Math.min(sampleRate * 10, Math.ceil(decoded.duration * sampleRate));
-      if (length < sampleRate / 5) throw new Error('Hold the microphone on long enough to ask your question.');
-      const offline = new Offline(1, length, sampleRate);
-      const source = offline.createBufferSource();
-      source.buffer = decoded;
-      source.connect(offline.destination);
-      source.start();
-      const mono = (await offline.startRendering()).getChannelData(0);
+      try { decoded = await decoder.decodeAudioData(await blob.arrayBuffer()); }
+      catch { throw new Error('This audio could not be read. Try recording again or choose a WAV or MP3 file.'); }
+      if (uploaded && decoded.duration > 10) throw new Error('Choose a recording of 10 seconds or less.');
+      const length = Math.min(sampleRate * 10, decoded.length);
+      if (length < sampleRate / 5) throw new Error('The recording is too short to transcribe.');
+      let mono = decoded.getChannelData(0).subarray(0, length);
+      if (decoded.numberOfChannels > 1) {
+        const offline = new Offline(1, length, sampleRate);
+        const source = offline.createBufferSource();
+        source.buffer = decoded;
+        source.connect(offline.destination);
+        source.start();
+        mono = (await offline.startRendering()).getChannelData(0);
+      }
       const response = await fetch('/api/voice', {
         method: 'POST', headers: { 'Content-Type': 'audio/wav' },
         body: waveFile(mono), signal: AbortSignal.timeout(15_000),

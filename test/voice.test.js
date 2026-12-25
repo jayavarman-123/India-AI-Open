@@ -81,6 +81,46 @@ test('microphone recording fills the same question when native dictation is abse
   assert.equal(attributes.get('aria-pressed'), 'false');
 });
 
+test('a microphone denial still allows a recording to fill the question', async () => {
+  const handlers = new Map();
+  const notes = [];
+  const button = {
+    setAttribute() {},
+    addEventListener: (type, handler) => handlers.set('voice-' + type, handler),
+  };
+  const uploadButton = {
+    hidden: true,
+    addEventListener: (type, handler) => handlers.set('upload-' + type, handler),
+  };
+  const clip = new Blob(['fixture'], { type: 'audio/wav' });
+  const audioInput = {
+    files: [clip],
+    click() { this.opened = true; },
+    addEventListener: (type, handler) => handlers.set('audio-' + type, handler),
+  };
+  const input = { value: '', maxLength: 300, focus() {} };
+  setupVoice({
+    button, input, uploadButton, audioInput, status: text => notes.push(text),
+    recording: {
+      available: () => true,
+      async start() { throw new DOMException('Permission denied', 'NotAllowedError'); },
+      async transcribe(file, { uploaded }) {
+        assert.equal(file, clip);
+        assert.equal(uploaded, true);
+        return 'Most ODI hundreds?';
+      },
+    },
+  });
+  assert.equal(uploadButton.hidden, false);
+  handlers.get('voice-click')();
+  await Promise.resolve();
+  assert.match(notes.at(-1), /Microphone access is blocked/);
+  handlers.get('upload-click')();
+  assert.equal(audioInput.opened, true);
+  await handlers.get('audio-change')();
+  assert.equal(input.value, 'Most ODI hundreds?');
+});
+
 test('voice API validates WAV before invoking the configured transcription service', async t => {
   const calls = [];
   const app = await createMatchServer({ autoSimulate: false, voice: {

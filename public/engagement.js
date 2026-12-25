@@ -1,8 +1,9 @@
-export function setupVoice({ button, input, status, Recognition, recording }) {
+export function setupVoice({ button, input, status, Recognition, recording, uploadButton, audioInput }) {
   button.hidden = false;
   let recognition;
   let stopTimer;
   let activeRecording;
+  let opening;
   let recordingBusy = false;
 
   function pressed(active) {
@@ -20,48 +21,100 @@ export function setupVoice({ button, input, status, Recognition, recording }) {
     status('Review the dictated question, then send it.');
   }
 
-  async function record(initialText) {
-    recordingBusy = true;
+  function enableUpload(enabled) {
+    if (uploadButton) uploadButton.disabled = !enabled;
+  }
+
+  async function transcribe(audio, initialText, uploaded = false) {
     button.disabled = true;
+    pressed(false);
+    status('Transcribing your question…');
+    apply(await recording.transcribe(audio, { uploaded }), initialText);
+  }
+
+  function microphoneError(error) {
+    if (error.name === 'NotAllowedError' || error.name === 'SecurityError') return 'Microphone access is blocked. Allow it in your browser or use an audio file.';
+    if (error.name === 'NotFoundError') return 'No microphone was found. Connect one or use an audio file.';
+    if (error.name === 'NotReadableError') return 'The microphone could not be opened. Close other apps using it or use an audio file.';
+    if (error.name === 'TimeoutError') return 'The microphone did not start in time. Try again or use an audio file.';
+    return error.message || 'Voice input is unavailable. You can still type your question.';
+  }
+
+  async function record(initialText) {
+    const request = new AbortController();
+    opening = request;
+    recordingBusy = true;
+    enableUpload(false);
+    button.setAttribute('aria-label', 'Cancel microphone request');
     status('Opening your microphone…');
     try {
-      activeRecording = await recording.start();
-      button.disabled = false;
+      if (!recording.available() && !await recording.ready?.()) throw new Error('The transcription service is unavailable. Try again or type your question.');
+      request.signal.throwIfAborted();
+      activeRecording = await recording.start(AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]));
+      opening = null;
       pressed(true);
       status('Listening… Tap Voice again to finish.');
       stopTimer = setTimeout(() => activeRecording?.stop(), 9500);
       const audio = await activeRecording.audio;
       clearTimeout(stopTimer);
       activeRecording = null;
-      button.disabled = true;
-      pressed(false);
-      status('Transcribing your question…');
-      apply(await recording.transcribe(audio), initialText);
+      await transcribe(audio, initialText);
     } catch (error) {
-      status(error.name === 'NotAllowedError'
-        ? 'Microphone access is blocked. Allow microphone access in your browser or type your question.'
-        : error.message || 'Voice input is unavailable. You can still type your question.', true);
+      status(request.signal.aborted ? 'Microphone request cancelled.' : microphoneError(error), !request.signal.aborted);
     } finally {
       clearTimeout(stopTimer);
       activeRecording?.stop();
       activeRecording = null;
+      opening = null;
       recordingBusy = false;
       button.disabled = false;
+      enableUpload(true);
       pressed(false);
     }
   }
 
+  if (uploadButton && audioInput && recording) {
+    const reveal = async () => { uploadButton.hidden = !(recording.available() || await recording.ready?.()); };
+    void reveal();
+    globalThis.addEventListener?.('online', reveal);
+    uploadButton.addEventListener('click', () => audioInput.click());
+    audioInput.addEventListener('change', async () => {
+      const file = audioInput.files[0];
+      audioInput.value = '';
+      if (!file || recordingBusy || recognition) return;
+      recordingBusy = true;
+      enableUpload(false);
+      try { await transcribe(file, input.value, true); }
+      catch (error) { status(error.message || 'The audio file could not be transcribed.', true); }
+      finally {
+        recordingBusy = false;
+        button.disabled = false;
+        enableUpload(true);
+      }
+    });
+  }
+
   button.addEventListener('click', () => {
     if (activeRecording) return activeRecording.stop();
+    if (opening) {
+      opening.abort();
+      status('Microphone request cancelled.');
+      return;
+    }
     if (recordingBusy) return;
     if (recognition) {
       recognition.stop();
       return;
     }
     const initialText = input.value;
-    if (recording?.available()) return void record(initialText);
+    if (recording && recording.canCapture !== false && (recording.available() || !Recognition)) return void record(initialText);
     if (!Recognition) {
-      status('Voice input is unavailable in this browser. You can still type your question.', true);
+      if (recording && uploadButton && !uploadButton.hidden) {
+        status('This browser cannot start the microphone. Use an audio file or type your question.', true);
+        uploadButton.focus();
+      } else {
+        status('Voice input is unavailable in this browser. You can still type your question.', true);
+      }
       return;
     }
     let current;
@@ -77,6 +130,7 @@ export function setupVoice({ button, input, status, Recognition, recording }) {
       clearTimeout(stopTimer);
       recognition = null;
       pressed(false);
+      enableUpload(true);
     };
     current.onresult = event => {
       if (recognition !== current) return;
@@ -89,7 +143,7 @@ export function setupVoice({ button, input, status, Recognition, recording }) {
       if (recognition !== current) return;
       completed = true;
       status(event.error === 'not-allowed' || event.error === 'service-not-allowed'
-        ? 'Microphone access is blocked. You can still type your question.'
+        ? 'Microphone access is blocked. Use an audio file if available, or type your question.'
         : 'Voice input was unavailable. Try again or type your question.', true);
       finish();
     };
@@ -100,6 +154,7 @@ export function setupVoice({ button, input, status, Recognition, recording }) {
     };
     try {
       current.start();
+      enableUpload(false);
       pressed(true);
       status('Listening…');
       stopTimer = setTimeout(() => current.stop(), 15_000);

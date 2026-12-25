@@ -101,6 +101,8 @@ Open `/` or `/cricket` for international Tests, ODIs and T20Is. Filter by team, 
 
 For hackathon evaluation, open `/demo` directly to use the simulated match centre and fan activities. The simulator continues to supply the `demo` API and WebSocket match.
 
+Search for a team, abbreviation, matchup, or series in the international match centre. If the selected tab has no match, the search shows matching games in the other tabs while applying the selected format and competition.
+
 Use **Squad** after **Scorecard** for the playing XI, bench, and published coach references. **Overs** shows the bowlers, batters at the crease, deliveries, runs, wickets, and extras by innings. The demo updates these details from the WebSocket feed. International lineups and overs appear where the published match record has coverage. Bench and injury status require an announced squad and a confirmed XI for that fixture. [Cricsheet match data](https://cricsheet.org/format/json/).
 
 Select a match and choose **Ask about this match** to ask for the result, innings scores, player of the match, top scorer or leading bowler. Player statistics require a published scorecard. Type a question and press **↑** or **Enter** to open the answer. Press **Esc** or choose **Close** to return.
@@ -129,7 +131,7 @@ Set `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` and `PUSH_SUBJECT` in the server envir
 
 Sign in and choose **Enable wicket alerts** below the scoreboard. Allow notifications when prompted. A committed wicket can appear as a browser notification while the tab is closed. **Turn off wicket alerts** removes the device subscription. Delivery depends on your browser and push service. On iOS, use a supported Home Screen web app. [Browser push setup](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe), [Web Push on iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 
-Choose **Voice** in Ask the Match, allow the microphone, and speak your question. Tap **Voice** again to finish, then review and send the transcript. The recording option needs microphone access on HTTPS or localhost.
+Choose **Voice** in Ask the Match, allow the microphone, and speak your question. Tap **Voice** again to finish, then review and send the transcript. The recording option needs microphone access on HTTPS or localhost. With a transcriber configured, **Use audio file** also accepts a recording of up to ten seconds from a browser that blocks microphone access.
 
 For consistent support across browsers, set `VOICE_TRANSCRIBE_URL` to an OpenAI-compatible transcription endpoint, with optional `VOICE_API_KEY` and `VOICE_MODEL`. A local [Whisper server](https://github.com/ggml-org/whisper.cpp/blob/master/examples/server/README.md) can listen on `127.0.0.1:18082` and serve `/inference`. Keep the transcriber private. The app forwards up to ten seconds of English audio for transcription and does not store the clip. When a transcriber is unavailable at startup, compatible browsers can use [native speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition).
 
