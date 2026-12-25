@@ -74,6 +74,10 @@ Each source publishes a bounded normalized snapshot to SQLite after a successful
 
 The public calendar supplies fixtures and recent results. Cricsheet supplies delivery-derived scorecards, match participants, and over breakdowns where available. Match-specific bench data requires an announced squad and an XI matched by date, format, and opponent. Sportradar adds live coverage with a valid key. For multiple writers, run ingestion in a singleton worker and publish validated snapshots to shared storage.
 
+The record catalog refreshes six international divisions and formats independently. Each accepted table keeps its source, capture date, rankings, and units. It is persisted in `international_feed` and has a bundled fallback. Ask identifies explicit record categories and formats, then renders the published rows directly. Missing player, opponent, season, and tournament data receives a coverage message.
+
+Voice input uses a separate transcription path with per-IP admission limits, two concurrent requests, and a provider timeout. The browser converts short recordings to 16 kHz mono PCM and the API accepts only bounded WAV payloads. The server returns the transcript without persisting audio. The user reviews the question before the app sends it to Ask.
+
 ## International reference data
 
 Team profiles combine dated selection and match sources. The XI determines the bench only when the source confirms a lineup. Known unavailable players are identified separately. Published team data and the demo simulator's roster have separate models.

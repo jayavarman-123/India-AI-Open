@@ -1,16 +1,72 @@
-export function setupVoice({ button, input, status, Recognition }) {
-  if (!Recognition) return;
+export function setupVoice({ button, input, status, Recognition, recording }) {
   button.hidden = false;
   let recognition;
   let stopTimer;
+  let activeRecording;
+  let recordingBusy = false;
+
+  function pressed(active) {
+    button.setAttribute('aria-pressed', String(active));
+    button.setAttribute('aria-label', active ? 'Stop listening' : 'Dictate question');
+  }
+
+  function apply(text, initialText) {
+    if (input.value !== initialText) {
+      status('The question changed while listening. Dictate again to replace it.');
+      return;
+    }
+    input.value = text.slice(0, input.maxLength);
+    input.focus();
+    status('Review the dictated question, then send it.');
+  }
+
+  async function record(initialText) {
+    recordingBusy = true;
+    button.disabled = true;
+    status('Opening your microphone…');
+    try {
+      activeRecording = await recording.start();
+      button.disabled = false;
+      pressed(true);
+      status('Listening… Tap Voice again to finish.');
+      stopTimer = setTimeout(() => activeRecording?.stop(), 9500);
+      const audio = await activeRecording.audio;
+      clearTimeout(stopTimer);
+      activeRecording = null;
+      button.disabled = true;
+      pressed(false);
+      status('Transcribing your question…');
+      apply(await recording.transcribe(audio), initialText);
+    } catch (error) {
+      status(error.name === 'NotAllowedError'
+        ? 'Microphone access is blocked. Allow microphone access in your browser or type your question.'
+        : error.message || 'Voice input is unavailable. You can still type your question.', true);
+    } finally {
+      clearTimeout(stopTimer);
+      activeRecording?.stop();
+      activeRecording = null;
+      recordingBusy = false;
+      button.disabled = false;
+      pressed(false);
+    }
+  }
 
   button.addEventListener('click', () => {
+    if (activeRecording) return activeRecording.stop();
+    if (recordingBusy) return;
     if (recognition) {
       recognition.stop();
       return;
     }
     const initialText = input.value;
-    const current = new Recognition();
+    if (recording?.available()) return void record(initialText);
+    if (!Recognition) {
+      status('Voice input is unavailable in this browser. You can still type your question.', true);
+      return;
+    }
+    let current;
+    try { current = new Recognition(); }
+    catch { return status('Voice input could not start. You can still type your question.', true); }
     recognition = current;
     current.lang = 'en-IN';
     current.interimResults = false;
@@ -20,21 +76,14 @@ export function setupVoice({ button, input, status, Recognition }) {
       if (recognition !== current) return;
       clearTimeout(stopTimer);
       recognition = null;
-      button.setAttribute('aria-pressed', 'false');
-      button.setAttribute('aria-label', 'Dictate question');
+      pressed(false);
     };
     current.onresult = event => {
       if (recognition !== current) return;
       const text = event.results[event.resultIndex]?.[0]?.transcript?.trim();
       if (!text) return;
       completed = true;
-      if (input.value !== initialText) {
-        status('The question changed while listening. Dictate again to replace it.');
-        return;
-      }
-      input.value = text.slice(0, input.maxLength);
-      input.focus();
-      status('Review the dictated question, then send it.');
+      apply(text, initialText);
     };
     current.onerror = event => {
       if (recognition !== current) return;
@@ -51,8 +100,7 @@ export function setupVoice({ button, input, status, Recognition }) {
     };
     try {
       current.start();
-      button.setAttribute('aria-pressed', 'true');
-      button.setAttribute('aria-label', 'Stop listening');
+      pressed(true);
       status('Listening…');
       stopTimer = setTimeout(() => current.stop(), 15_000);
     } catch {

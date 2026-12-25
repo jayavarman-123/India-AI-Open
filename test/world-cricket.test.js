@@ -89,6 +89,25 @@ test('reference pages and number-one answers share the verified snapshot', async
     body: JSON.stringify({ question: 'Who is number one T20 bowler?' }),
   });
   assert.match((await response.json()).answer, /^Rashid Khan is the ICC No\. 1 men’s T20I bowler/);
+
+  const { scopes } = await (await fetch(base + '/api/cricket/records')).json();
+  assert.equal(scopes.length, 6);
+  assert.ok(scopes.flatMap(scope => scope.groups).flatMap(group => group.rows).length >= 500);
+  for (const [route, question, expected] of [
+    ['/api/international/ask', 'Most ODI hundred', /Virat Kohli — 57 centuries/],
+    ['/api/matches/demo/ask', 'How many ODI hundreds has Kohli scored?', /Virat Kohli — 57 centuries/],
+    ['/api/international/ask', 'Top 3 Test wicket takers', /Muttiah Muralitharan.*Shane Warne.*James Anderson/],
+    ['/api/international/ask', 'Most women’s T20I hundreds', /Esha Oza — 5 centuries/],
+    ['/api/international/ask', 'Most ODI hundreds in the World Cup', /don’t have this tournament/],
+  ]) {
+    const request = await fetch(base + route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+    });
+    const result = await request.json();
+    assert.equal(request.status, 200);
+    assert.match(result.answer, expected);
+    if (!question.includes('World Cup')) assert.match(result.source, /^https:\/\/en\.wikipedia\.org\/wiki\//);
+  }
 });
 
 test('refreshes ICC ranking answers and restores the last good tables after restart', async () => {

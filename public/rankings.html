@@ -55,11 +55,26 @@
           </table>
         </div>
       </section>
-      <section class="reference-section" aria-labelledby="records-title">
-        <div class="panel-heading"><div><h2 id="records-title">World records</h2><p class="reference-meta" id="records-context"></p></div></div>
-        <div class="record-grid" id="world-records"></div>
-      </section>
     </div>
+    <section class="reference-section" aria-labelledby="records-title">
+      <div class="panel-heading"><div><h2 id="records-title">World records</h2><p class="reference-meta" id="records-context" role="status">Loading record tables…</p></div></div>
+      <div class="ranking-control-grid" id="record-controls" hidden>
+        <label for="record-division">Competition
+          <select id="record-division"><option value="mens">Men</option><option value="womens">Women</option></select>
+        </label>
+        <label for="record-format">Format
+          <select id="record-format"><option value="test">Test</option><option value="odi" selected>ODI</option><option value="t20i">T20I</option></select>
+        </label>
+        <label for="record-metric">Record<select id="record-metric"></select></label>
+      </div>
+      <div class="ranking-table-scroll" id="record-table" role="region" aria-label="Record leaders" tabindex="0" hidden>
+        <table class="reference-table">
+          <thead><tr><th scope="col">Rank</th><th scope="col">Player or team</th><th scope="col" id="record-value-heading">Value</th></tr></thead>
+          <tbody id="world-records"></tbody>
+        </table>
+      </div>
+      <p class="reference-meta" id="record-attribution" hidden>Adapted from <a class="reference-link" id="record-source">Wikipedia contributors</a> (<a class="reference-link" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>).</p>
+    </section>
   </main>
   <footer class="frame page-footer"><span>Krikbuzz Live</span><span>International cricket reference data</span></footer>
 </body>

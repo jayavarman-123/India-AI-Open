@@ -1,4 +1,5 @@
 import { setupVoice } from './engagement.js';
+import { browserRecording } from './voice-recording.js';
 
 export function setupAsk(endpoint) {
   const form = document.getElementById('ask-form');
@@ -11,10 +12,12 @@ export function setupAsk(endpoint) {
   dialog.innerHTML = `<div class="ask-dialog-content">
     <button type="button" class="button button-quiet" aria-label="Close answer">Close</button>
     <p role="status" aria-atomic="true"></p>
+    <a class="button button-quiet" data-record-source hidden>Record source ↗</a>
   </div>`;
   document.body.append(dialog);
 
   const answer = dialog.querySelector('p');
+  const source = dialog.querySelector('[data-record-source]');
   const close = dialog.querySelector('button');
   const voice = section.querySelector('#voice-status');
   let request;
@@ -34,6 +37,7 @@ export function setupAsk(endpoint) {
       voice.dataset.error = String(Boolean(error));
     },
     Recognition: window.SpeechRecognition ?? window.webkitSpeechRecognition,
+    recording: browserRecording(),
   });
 
   form.addEventListener('submit', async event => {
@@ -46,6 +50,7 @@ export function setupAsk(endpoint) {
     request = controller;
     returnFocus = section.contains(document.activeElement) ? document.activeElement : arrow;
     answer.textContent = '';
+    source.hidden = true;
     dialog.showModal();
     close.focus();
     answer.textContent = 'Checking cricket data…';
@@ -59,6 +64,11 @@ export function setupAsk(endpoint) {
       const data = await response.json();
       if (controller.signal.aborted || !dialog.open) return;
       answer.textContent = response.ok ? data.answer : data.error ?? 'The answer is temporarily unavailable.';
+      const recordSource = data.source && URL.canParse(data.source) ? new URL(data.source) : null;
+      if (response.ok && recordSource?.protocol === 'https:' && recordSource.hostname === 'en.wikipedia.org') {
+        source.href = recordSource.href;
+        source.hidden = false;
+      }
     } catch {
       if (!controller.signal.aborted && dialog.open) answer.textContent = 'The answer is temporarily unavailable. Try asking again.';
     }

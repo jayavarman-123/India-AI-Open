@@ -10,6 +10,7 @@ for (const key of Object.keys(selection)) {
   if (params.has(key)) selection[key] = params.get(key);
 }
 let data;
+let recordScopes;
 
 function formatOptions() {
   return [...new Set(data.groups.filter(group => group.division === selection.division).map(group => group.format))];
@@ -76,24 +77,45 @@ function renderRows() {
 }
 
 function renderRecords() {
-  const records = data.records.filter(record => record.division === selection.division && record.format === selection.format);
-  $('records-context').textContent = divisionLabels[selection.division] + ' ' + formatNames[selection.format] +
-    ' · published records and milestones';
-  if (!records.length) {
-    $('world-records').replaceChildren(element('p', 'No curated records are available for this filter.', 'reference-meta'));
+  const division = $('record-division').value;
+  const format = $('record-format').value;
+  const scope = recordScopes.find(row => row.division === division && row.format === format);
+  const select = $('record-metric');
+  const groups = scope?.groups ?? [];
+  const group = groups.find(row => row.metric === select.value)
+    ?? groups.find(row => row.metric === 'centuries') ?? groups[0];
+  select.replaceChildren(...groups.map(item => option(item.metric, item.title)));
+  $('record-table').hidden = !group;
+  $('record-attribution').hidden = !group;
+  select.disabled = !group;
+  if (!group) {
+    $('records-context').textContent = 'No published record table is available for this format.';
     return;
   }
-  $('world-records').replaceChildren(...records.map(record => {
-    const card = element('article', undefined, 'record-card');
-    card.append(
-      element('h3', record.title),
-      element('strong', record.value, 'record-value'),
-      element('p', record.player + ' · ' + record.team),
-      element('p', record.detail, 'reference-meta'),
-      sourceLink(record.source, 'Record source ↗'),
-    );
-    return card;
+  select.value = group.metric;
+  $('records-context').textContent = group.rows.length + ' published entries · ' + dateLabel(group.capturedAt ?? scope.capturedAt);
+  $('record-source').href = group.source;
+  $('record-value-heading').textContent = group.unit[0].toUpperCase() + group.unit.slice(1);
+  $('world-records').replaceChildren(...group.rows.map(record => {
+    const row = element('tr');
+    const player = element('th', record.name);
+    player.scope = 'row';
+    const context = [record.team, record.context].filter(Boolean).join(' · ');
+    if (context) player.append(element('small', context, 'record-context'));
+    row.append(element('td', record.rank), player, element('td', record.value));
+    return row;
   }));
+}
+
+async function loadRecords() {
+  try {
+    const result = await getReference('/api/cricket/records');
+    recordScopes = result.scopes;
+    $('record-controls').hidden = false;
+    renderRecords();
+  } catch {
+    $('records-context').textContent = 'Record tables are temporarily unavailable. Reload to try again.';
+  }
 }
 
 function render() {
@@ -118,7 +140,6 @@ function render() {
   history.replaceState(null, '', url);
   renderLeaders();
   renderRows();
-  renderRecords();
 }
 
 async function load() {
@@ -144,4 +165,6 @@ for (const key of Object.keys(selection)) {
 }
 $('ranking-search').addEventListener('input', () => { if (data) renderRows(); });
 $('rank-retry').addEventListener('click', load);
+for (const filter of ['division', 'format', 'metric']) $('record-' + filter).addEventListener('change', renderRecords);
 void load();
+void loadRecords();

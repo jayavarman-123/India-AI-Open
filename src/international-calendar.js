@@ -45,6 +45,7 @@ function words(node, excluded) {
 }
 
 const tableRows = table => children(table, 'thead', 'tbody', 'tfoot').flatMap(part => children(part, 'tr'));
+export { attribute, tableRows, walk, words };
 
 export function seasonAt(day) {
   const [year, month] = day.split('-').map(Number);

@@ -86,13 +86,14 @@
       <div class="suggested-questions" aria-label="Suggested questions">
         <button class="chip" type="button" data-question="Who is the No. 1 T20I bowler?">No. 1 T20I bowler</button>
         <button class="chip" type="button" data-question="Who is the No. 1 Test batter?">No. 1 Test batter</button>
+        <button class="chip" type="button" data-question="Who has the most ODI hundreds?">Most ODI hundreds</button>
         <button class="chip" type="button" data-question="Who won?" data-match-question hidden>Who won?</button>
         <button class="chip" type="button" data-question="Who is the top scorer?" data-match-question hidden>Top scorer</button>
       </div>
       <form class="entry-form" id="ask-form">
         <label class="sr-only" for="question">Ask a cricket question</label>
         <input id="question" name="question" maxlength="300" placeholder="Ask a cricket question…" required>
-        <button class="button button-quiet voice-button" type="button" id="voice-question" aria-label="Dictate question" aria-pressed="false" title="Microphone audio may be processed by your browser’s speech service" hidden>Voice</button>
+        <button class="button button-quiet voice-button" type="button" id="voice-question" aria-label="Dictate question" aria-pressed="false" aria-describedby="voice-status" hidden>Voice</button>
         <button class="button square button-violet" type="submit" aria-label="Ask question" aria-haspopup="dialog">↑</button>
       </form>
       <p class="feedback" id="voice-status" role="status" hidden></p>

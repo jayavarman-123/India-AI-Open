@@ -61,6 +61,11 @@ test('public deployment serves anonymous traffic and fans out to 50 sockets', {
   const demo = await http('/demo');
   assert.equal(demo.status, 200);
   assert.match(await demo.text(), /<title>[^<]*Krikbuzz/i);
+  const login = await http('/login?next=%2Fdemo');
+  assert.equal(login.status, 200);
+  assert.match(await login.text(), /id="credentials"/);
+  const session = await http('/api/auth/session');
+  assert.equal(session.status, 401, 'The preview should allow anonymous viewing without creating a session');
   const found = await (await http('/api/matches')).json();
   const match = found.matches.find(entry => entry.id === 'demo');
   assert.ok(match);
@@ -73,6 +78,9 @@ test('public deployment serves anonymous traffic and fans out to 50 sockets', {
   }
   const first = Math.max(...fans.map(client => client.readyAt)) + 1;
   await waitFor(fans, () => fans.every(client => client.balls.has(first + 2)), 'Delivery to all 50 clients');
+  const deliveryTimes = [first, first + 1, first + 2].map(seq => Date.parse(fans[0].balls.get(seq).at));
+  const gaps = [deliveryTimes[1] - deliveryTimes[0], deliveryTimes[2] - deliveryTimes[1]];
+  assert.ok(gaps.every(gap => gap >= 0 && gap <= 3000), 'Consecutive demo deliveries must be at most 3 seconds apart');
   const latencies = fans.flatMap(client => [first, first + 1, first + 2].map(seq => {
     const ball = client.balls.get(seq);
     return ball.arrival - Date.parse(ball.at);

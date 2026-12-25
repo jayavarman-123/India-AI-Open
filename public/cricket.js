@@ -327,7 +327,7 @@ async function load() {
     const changed = key !== lastFeed;
     data = fresh;
     offlineCopy = offline;
-    showFeedStatus(offline ? 'Offline copy' : data.status.calendar.stale ? 'Schedule refresh delayed' : '');
+    showFeedStatus(!offline && data.status.calendar.stale ? 'Schedule refresh delayed' : '');
     if (changed) {
       lastFeed = key;
       renderList();

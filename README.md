@@ -1,6 +1,8 @@
 # Krikbuzz Live
 
-Krikbuzz Live is a mobile-first cricket match centre. Choose **Live demo** to follow India–Australia, predict the next over, chat with fans, and ask about the score. The demo plays two innings of up to three overs and starts a new game under the same `demo` match ID. A fresh delivery arrives every 2.6 seconds.
+Krikbuzz Live is a mobile-first cricket match centre. Choose **Live** to follow the simulated India–Australia match, predict the next over, chat with fans, and ask about the score. The demo plays two innings of up to three overs and starts a new game under the same `demo` match ID. A fresh delivery arrives every 2.6 seconds.
+
+Open the [hackathon judging preview](https://suggestion-evanescence-identified-sit.trycloudflare.com/demo) to view scores and ask a question as a guest. This HTTPS preview runs through a temporary tunnel to the demo host.
 
 ## Run locally
 
@@ -21,6 +23,8 @@ Open the [international match centre](http://localhost:3000). It opens on live i
 | Admin | Set `ADMIN_EMAIL`, for example `admin@example.test` | Set a unique `ADMIN_PASSWORD` of at least 12 characters |
 
 Public signup creates a fan account. Startup provisions configured test accounts on first use. Changing a seed password in the environment does not overwrite the existing account. Keep deployment credentials and provider keys in the hosting service's environment settings.
+
+Judges can sign up as fans on the public preview. The project owner can provide a dedicated review admin privately to demonstrate **Simulate**. A fan can make predictions and chat but receives HTTP 403 from the simulation endpoint.
 
 ## API contract
 
@@ -61,7 +65,7 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | Two-instance Redis fan-out | Optional gateway mode. The default deployment runs one node. |
 | Offline scorecard | PWA caches the demo scorecard and up to 20 previously opened international scorecards. |
 | Wicket push notifications | Opt-in per device. The Render Blueprint provisions a persistent VAPID identity. Requires a compatible browser. |
-| Voice Ask | Dictates into the existing question field in browsers with speech recognition. Review and send the text to Ask. |
+| Voice Ask | Records a short clip for configured transcription or uses browser speech recognition. The transcript stays editable before submission. |
 
 ## Email and social sign-in
 
@@ -103,6 +107,10 @@ Select a match and choose **Ask about this match** to ask for the result, inning
 
 ## National squads and world rankings
 
+**World records** on `/rankings` has its own competition, format, and metric selectors. The bundled edition includes 567 published record entries across men’s and women’s Tests, ODIs, and T20Is. Ask supports questions such as “Most ODI hundreds?”, “Top 3 Test wicket-takers”, and “How many ODI hundreds has Kohli scored?” It links to the table behind each answer. Tables have different depths, so questions about players or splits outside the published rows may be unanswered.
+
+The normalized record tables are adapted from the Wikipedia contributors’ [cricket record lists](https://en.wikipedia.org/wiki/Lists_of_cricket_records) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The server refreshes each of the six editions daily and keeps the last good table through source failures. Set `CRICKET_RECORDS_REFRESH=false` to use bundled data only.
+
 Select **India** or **Australia** on the live scoreboard for the team profile. The format selector shows the referenced national squad. A dated match scorecard supplies the confirmed XI, and the remaining announced squad members appear outside the XI. Where the source identifies injuries, the team profile marks them. A squad announcement without a match XI displays the roster and leaves the bench unassigned. The simulator's lineup is available on the same profile.
 
 Open `/rankings` for teams, batting, bowling and all-rounders. The app shows the top five from 20 published ICC tables, covering men's Test, ODI and T20I rankings and women's ODI and T20I rankings. Each table links to its source and displays the ranking date or the fallback snapshot date. Ask uses the same tables for questions such as “Who is the No. 1 women’s ODI all-rounder?” Questions without a division use the men's tables. [ICC ranking tables](https://www.icc-cricket.com/rankings).
@@ -121,7 +129,9 @@ Set `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` and `PUSH_SUBJECT` in the server envir
 
 Sign in and choose **Enable wicket alerts** below the scoreboard. Allow notifications when prompted. A committed wicket can appear as a browser notification while the tab is closed. **Turn off wicket alerts** removes the device subscription. Delivery depends on your browser and push service. On iOS, use a supported Home Screen web app. [Browser push setup](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe), [Web Push on iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 
-In a browser that supports speech recognition, choose **Voice** in Ask the Match, speak, and review the text before sending. Your browser may use its own speech service. Krikbuzz receives the question text when you send it. [Speech recognition behavior](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition).
+Choose **Voice** in Ask the Match, allow the microphone, and speak your question. Tap **Voice** again to finish, then review and send the transcript. The recording option needs microphone access on HTTPS or localhost.
+
+For consistent support across browsers, set `VOICE_TRANSCRIBE_URL` to an OpenAI-compatible transcription endpoint, with optional `VOICE_API_KEY` and `VOICE_MODEL`. A local [Whisper server](https://github.com/ggml-org/whisper.cpp/blob/master/examples/server/README.md) can listen on `127.0.0.1:18082` and serve `/inference`. Keep the transcriber private. The app forwards up to ten seconds of English audio for transcription and does not store the clip. When a transcriber is unavailable at startup, compatible browsers can use [native speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition).
 
 ## AI usage log
 
@@ -150,7 +160,7 @@ The tests cover cricket scoring, API contracts, reconnect ordering, a local 50-c
 KRIKBUZZ_LIVE_URL=https://your-service.onrender.com node --test test/live.test.js
 ```
 
-In PowerShell, set `$env:KRIKBUZZ_LIVE_URL = "https://your-service.onrender.com"` first, then run `node --test test/live.test.js`. The check establishes 50 anonymous connections in groups of ten, then measures the same three live deliveries across all 50 open sockets and checks reconnect replay. Set `KRIKBUZZ_REQUIRE_AI=1` to also require observed LLM commentary.
+In PowerShell, set `$env:KRIKBUZZ_LIVE_URL = "https://your-service.onrender.com"` first, then run `node --test test/live.test.js`. The check opens the public pages without a session, connects 50 anonymous sockets, and measures the same three deliveries across all clients. It also checks the three-second simulator cadence and ordered reconnect replay. Set `KRIKBUZZ_REQUIRE_AI=1` to also require observed LLM commentary.
 
 ## Run in Docker
 

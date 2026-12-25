@@ -23,10 +23,12 @@ const config = {
   relay,
   worldRankingsPath: env.CRICKET_RANKINGS_PATH,
   rankings: { enabled: env.CRICKET_RANKINGS_REFRESH !== 'false' },
+  records: { enabled: env.CRICKET_RECORDS_REFRESH !== 'false' },
   international: {
     enabled: env.INTERNATIONAL_FEED_ENABLED !== 'false',
     liveKey: env.CRICKET_LIVE_API_KEY, liveAccess: env.CRICKET_LIVE_ACCESS || 't',
   },
+  voice: { url: env.VOICE_TRANSCRIBE_URL, key: env.VOICE_API_KEY, model: env.VOICE_MODEL },
   databasePath: env.DATABASE_PATH || './data/krikbuzz.sqlite',
   admin: credentials('ADMIN'), fan: credentials('FAN'), publicOrigin,
   trustProxy: env.TRUST_PROXY_HOPS ? Number(env.TRUST_PROXY_HOPS) : false,

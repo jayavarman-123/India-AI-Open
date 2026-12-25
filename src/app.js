@@ -15,6 +15,8 @@ import { createInternationalFeed } from './international-feed.js';
 import { answerInternationalMatch } from './international-ask.js';
 import { createCricketHub } from './cricket-hub.js';
 import { openStore } from './store.js';
+import { createVoice, voiceLimit } from './voice.js';
+import { createRecordCatalog } from './cricket-records.js';
 import { demoOverBall } from '../public/over-data.js';
 
 const matchId = 'demo';
@@ -30,13 +32,14 @@ const inputText = (value, max) => {
 
 export async function createMatchServer({
   databasePath = ':memory:', intervalMs = 2600, autoSimulate = true, random = Math.random,
-  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath, rankings, international: internationalConfig,
+  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath, rankings, international: internationalConfig, voice: voiceConfig, records: recordConfig,
 } = {}) {
   const store = openStore(databasePath);
   const { db, sql, transaction, readBall } = store;
   const auth = createAuth(store);
   const ai = createAI({ baseUrl: 'https://api.groq.com/openai/v1', ...aiConfig });
   const commentary = createCommentary(store, ai);
+  const voice = createVoice(voiceConfig);
 
   const verification = createEmailVerification(store, emailConfig);
   let push;
@@ -63,6 +66,7 @@ export async function createMatchServer({
   const cricket = createCricketHub(store, latest);
   const international = createInternationalFeed(store, internationalConfig);
   const reference = createCricketReference(worldRankingsPath, store, rankings);
+  const records = createRecordCatalog(store, recordConfig);
   let lastTick = Date.now();
   let stopping = false;
   const codeLimit = rateLimit(25, 60_000);
@@ -70,6 +74,7 @@ export async function createMatchServer({
   const chatLimit = rateLimit(5, 10_000);
   const roomChatLimit = rateLimit(24, 10_000);
   const askLimit = rateLimit(15, 60_000);
+  const voiceRate = rateLimit(6, 60_000);
   const predictLimit = rateLimit(30, 60_000);
   const pushLimit = rateLimit(15, 60_000);
   const simulateLimit = rateLimit(10, 10_000);
@@ -249,6 +254,17 @@ export async function createMatchServer({
     sql('SELECT 1 AS ok').get();
     res.json({ status: 'ok' });
   });
+  app.get('/api/voice', (_req, res) => res.json({ enabled: voice.enabled }));
+  app.post('/api/voice', (req, res, next) => {
+    if (limit(req, res, voiceRate)) return;
+    if (!req.is('audio/wav')) return fail(res, 415, 'Send a WAV voice recording.');
+    next();
+  }, express.raw({ type: 'audio/wav', limit: voiceLimit, inflate: false }), async (req, res) => {
+    const upload = new AbortController();
+    res.once('close', () => upload.abort());
+    const { status, ...result } = await voice.transcribe(req.body, upload.signal);
+    if (!upload.signal.aborted) res.status(status).json(result);
+  });
 
   app.get('/api/auth/options', (_req, res) => res.json({
     emailVerification: verification.enabled, localMailbox: verification.local, providers: social.providers,
@@ -312,6 +328,7 @@ export async function createMatchServer({
 
   const cacheReference = res => res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=900');
   app.get('/api/cricket/rankings', (_req, res) => cacheReference(res).json(reference.overview));
+  app.get('/api/cricket/records', (_req, res) => cacheReference(res).json({ scopes: records.scopes }));
   app.get('/api/cricket/teams/:code', (req, res) => {
     const team = reference.team(req.params.code);
     if (!team) return fail(res, 404, 'Team profile not found.');
@@ -332,9 +349,11 @@ export async function createMatchServer({
     const id = req.params.id;
     const match = id && internationalId.test(id) ? international.match(id) : null;
     if (id && !match) return fail(res, 404, 'Match not found.');
+    const record = records.answer(question);
+    if (record) return res.json(record);
     const answer = reference.answer(question) ?? (match
       ? answerInternationalMatch(question, match)
-      : 'Select an international match for match statistics, or ask who is No. 1 in an ICC ranking.');
+      : 'Select an international match for match statistics, or ask about a record like most ODI centuries or an ICC ranking.');
     res.json({ answer });
   });
 
@@ -465,6 +484,8 @@ export async function createMatchServer({
     if (limit(req, res, askLimit)) return;
     const question = inputText(req.body?.question, 300);
     if (!question) return fail(res, 400, 'Enter a question of 1–300 characters.');
+    const record = records.answer(question);
+    if (record) return res.json(record);
     const worldAnswer = reference.answer(question);
     if (worldAnswer) return res.json({ answer: worldAnswer });
     const classified = await groundedIntent(ai, question);
@@ -500,7 +521,7 @@ export async function createMatchServer({
 
   const maintenance = setInterval(() => {
     const now = Date.now();
-    for (const limiter of [authLimit, codeLimit, chatLimit, roomChatLimit, askLimit, predictLimit, pushLimit, simulateLimit]) limiter.clean(now);
+    for (const limiter of [authLimit, codeLimit, chatLimit, roomChatLimit, askLimit, voiceRate, predictLimit, pushLimit, simulateLimit]) limiter.clean(now);
     try {
       auth.clean(now);
       verification.clean(now);
@@ -537,6 +558,7 @@ export async function createMatchServer({
       push.stop();
       international.stop();
       reference.stop();
+      records.stop();
       if (server.listening) {
         const closed = new Promise(resolve => server.close(resolve));
         const deadline = setTimeout(() => server.closeAllConnections(), 4000);
