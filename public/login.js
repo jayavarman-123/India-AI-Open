@@ -187,12 +187,6 @@ $('restart').addEventListener('click', async event => {
 async function initialize() {
   try { options = await request('options', { method: 'GET' }); } catch {}
   const providerNames = { google: 'Google', facebook: 'Facebook' };
-  const problems = {
-    credentials: 'needs app credentials',
-    origin: 'needs a registered callback URL',
-    email: 'needs an email verification service',
-    configuration: 'needs its app configuration checked',
-  };
   const pendingProviders = [];
   for (const link of document.querySelectorAll('[data-provider]')) {
     const provider = link.dataset.provider;
@@ -201,13 +195,14 @@ async function initialize() {
       if (next !== '/') start.searchParams.set('next', next);
       link.href = start.href;
       link.removeAttribute('aria-disabled');
+      link.removeAttribute('aria-describedby');
     } else {
-      const problem = problems[options.socialSignIn?.statuses?.[provider]];
-      if (problem) pendingProviders.push(providerNames[provider] + ' ' + problem + '.');
+      pendingProviders.push(providerNames[provider]);
     }
   }
-  $('provider-note').textContent = pendingProviders.length ? pendingProviders.join(' ') + ' You can continue with email.'
-    : 'Social sign-in is temporarily unavailable. You can continue with email.';
+  $('provider-note').textContent = pendingProviders.length
+    ? 'Sign-in with ' + pendingProviders.join(' and ') + ' is unavailable on this preview. You can continue with email.'
+    : '';
   const social = params.get('social');
   if (social) history.replaceState(null, '', '/login');
   if (social === 'complete') {

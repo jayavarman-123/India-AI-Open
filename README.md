@@ -71,6 +71,8 @@ For real email delivery, set `AUTH_EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `
 
 Set `AUTH_ORIGIN` to the exact browser origin. For local Google testing, use `http://127.0.0.1:3000` and open the app at that address. On a public host, use its HTTPS origin. Register the exact callback URLs in the provider dashboards.
 
+The login page uses the official multicolor G from [Google's published sign-in branding assets](https://developers.google.com/identity/branding-guidelines).
+
 | Provider | Environment variables | Callback path |
 | --- | --- | --- |
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `/api/auth/social/google/callback` |

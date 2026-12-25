@@ -20,13 +20,15 @@
 .account-description { margin-bottom: 22px; font-size: .98rem; }
 .provider-note { margin-top: 7px; font-size: .74rem; }
 .local-mode-note { margin: 0 0 9px; }
-.account-social { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.login-provider { display: flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; background: #182234; color: #eaf2fb; border: 1px solid #354762; border-radius: 10px; font-size: .88rem; font-weight: 720; }
+.account-social { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; }
+.login-provider { display: flex; min-height: 46px; align-items: center; justify-content: center; gap: 10px; padding: 6px 12px; background: #182234; color: #eaf2fb; border: 1px solid #354762; border-radius: 10px; font-size: .88rem; font-weight: 650; }
 .login-provider[href]:hover { background: #23334a; border-color: #6b879c; }
-.login-provider[aria-disabled="true"] { color: #aab8c8; }
-.provider-google, .provider-facebook { display: grid; place-items: center; width: 21px; height: 21px; font-size: .85rem; border-radius: 50%; font-weight: 850; }
-.provider-google { background: #eef5fb; color: #2358a6; }
-.provider-facebook { background: #2566dc; color: white; }
+.login-provider[aria-disabled="true"] { color: #aab8c8; cursor: not-allowed; }
+.login-provider[data-provider="google"] { background: #fff; color: #1f1f1f; border-color: #747775; }
+.login-provider[data-provider="google"][href]:hover { background: #f2f2f2; border-color: #747775; }
+.login-provider[data-provider="google"][aria-disabled="true"] { color: #545454; }
+.provider-google { width: 18px; height: auto; flex: 0 0 18px; }
+.provider-facebook { display: grid; place-items: center; flex: 0 0 18px; height: 18px; border-radius: 50%; background: #2566dc; color: white; font-size: .82rem; font-weight: 850; }
 .account-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0; color: #aab8cd; font-size: .75rem; }
 .account-divider::before, .account-divider::after { flex: 1; content: ''; height: 1px; background: #2c3c52; }
 .account-form, .account-form label { display: grid; }
