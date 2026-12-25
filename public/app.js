@@ -524,7 +524,7 @@ async function bootstrap() {
 }
 
 function signIn() {
-  location.href = '/login?next=' + encodeURIComponent('/' + location.hash);
+  location.href = '/login?next=' + encodeURIComponent('/demo' + location.hash);
 }
 
 $('account-button').addEventListener('click', async () => {

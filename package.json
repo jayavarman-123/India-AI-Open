@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "express": "^5.2.1",
+    "fflate": "^0.8.4",
     "nodemailer": "^11.1.0",
     "openid-client": "^6.9.1",
+    "parse5": "^8.1.1",
     "redis": "^5.12.5",
     "web-push": "^3.6.7",
     "ws": "^8.19.0"

@@ -34,6 +34,9 @@ export function openStore(path) {
     CREATE TABLE IF NOT EXISTS social_handoffs (
       code_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS international_feed (
+      source TEXT PRIMARY KEY, fetched_at INTEGER NOT NULL, payload TEXT NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS match_archive (
       match_id TEXT NOT NULL, game INTEGER NOT NULL, seq INTEGER NOT NULL,
       finished_at TEXT NOT NULL, scorecard TEXT NOT NULL, PRIMARY KEY(match_id, game)

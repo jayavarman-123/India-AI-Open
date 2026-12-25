@@ -62,6 +62,14 @@ Google uses an OpenID Connect authorization-code flow with state, PKCE, nonce an
 
 At the end of a chase, the writer stores a scorecard projection with the final delivery in the same transaction. The Cricket hub reads the most recent 30 projections for standings, batting stats and report summaries. It serves a separate illustrative fixture calendar. These read paths leave the delivery sequence and replay contract unchanged.
 
+## International match ingestion
+
+The home page consumes `/api/international` and `/api/international/:id`. Independent background jobs ingest the open calendar and tour summaries, the Cricsheet scorecard archive, and a credentialed live supplier when configured. Admission checks use official match formats in the calendar, Cricsheet's `team_type`, or the live supplier’s competition classification and match format.
+
+Each source publishes a bounded normalized snapshot to SQLite after a successful refresh. API reads serve the latest cached merge, reconciling matches by source identity where available, then by teams, format, division and date. A failed refresh leaves its previous snapshot available. The list returns compact innings totals and fetches batting and bowling tables only when a match is opened. The UI distinguishes a result awaiting publication from provider-reported live play.
+
+The public calendar supplies fixtures and recent results. Cricsheet supplies delivery-derived scorecards where available. Sportradar adds live coverage with a valid key. For multiple writers, run ingestion in a singleton worker and publish validated snapshots to shared storage.
+
 ## International reference data
 
 Team profiles combine dated selection and match sources. The XI determines the bench only when the source confirms a lineup. Known unavailable players are identified separately. Published team data and the demo simulator's roster have separate models.

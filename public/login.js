@@ -3,7 +3,7 @@ const accountKey = 'krikbuzz-account-v1';
 const pendingKey = 'krikbuzz-email-pending-v1';
 const returnKey = 'krikbuzz-auth-return-v1';
 const params = new URLSearchParams(location.search);
-const safeReturn = path => path === '/cricket' || /^\/(?:#(?:match|leaderboard|fan-chat))?$/.test(path ?? '') ? path : '/';
+const safeReturn = path => path === '/cricket' || path === '/' || /^\/demo(?:#(?:match|leaderboard|fan-chat))?$/.test(path ?? '') ? path : '/';
 const requested = params.get('next');
 if (requested) sessionStorage.setItem(returnKey, safeReturn(requested));
 const next = safeReturn(sessionStorage.getItem(returnKey));

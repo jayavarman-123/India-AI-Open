@@ -50,7 +50,7 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | Dedicated account page, signup, login, persisted sessions, and admin-only simulator | Implemented |
 | Email OTP | Local mailbox preview or SMTP delivery. With verification enabled, protected actions require a verified email. |
 | Google and Facebook sign-in | Enable with your own provider credentials. Facebook registrations also require email OTP. |
-| Cricket hub | Illustrative fixtures, recent demo results and scorecards, series standings, batting leaders and original reports. |
+| International matches | Dynamic international fixtures, published results, innings totals and archived batting and bowling scorecards. |
 | National teams and world rankings | Published India and Australia squad lists, confirmed XIs, benches, coaches, 20 dated ICC ranking tables and international records. |
 | Next-over predictions, over settlement, and live leaderboard | Implemented |
 | Live chat and a rolling limit of five submissions per 10 seconds | Implemented |
@@ -77,9 +77,16 @@ Facebook sign-in requires an enabled email verification transport. In production
 
 Without a configured email transport, the original signup/login demo API still works. Use SMTP with verification enabled on a public deployment.
 
-## Cricket hub
+## International match centre
 
-Open `/cricket` for the illustrative fixture calendar, completed demo scorecards, standings and batting stats over up to 30 recent completed games, and reports written from recorded results. The dates and scores on this page are simulated.
+Open `/` or `/cricket` for international Tests, ODIs and T20Is. Filter by team, format and competition. Scores from the open sources update as those sources publish them.
+
+- The server checks the [Wikipedia international calendar](https://en.wikipedia.org/wiki/International_cricket_in_2026%E2%80%9327) and linked tour articles every five minutes via MediaWiki. It extracts fixture dates, results and innings totals and credits the articles and their CC BY-SA license.
+- The server checks [Cricsheet](https://cricsheet.org/licensing/) every three hours. It accepts international records only and computes batting and bowling cards from the published deliveries. Detailed archives can arrive after the result.
+- For provider-reported live scores, configure `CRICKET_LIVE_API_KEY` with an authorized [Sportradar Cricket v2 key](https://developer.sportradar.com/cricket/reference/cricket-overview). Set `CRICKET_LIVE_ACCESS=t` for trial or `p` for production. The server checks once a minute while international matches are live and less often when idle.
+- The server retains the last successful results through restarts and upstream interruptions. The sync timestamp describes retrieval, while the match date describes play.
+
+Open `/demo` for the simulated match centre and fan activities. Its WebSocket feed and API remain available for the original live demo.
 
 ## National squads and world rankings
 

@@ -10,6 +10,7 @@ import { createPushService } from './push.js';
 import { createEmailVerification } from './email-verification.js';
 import { createSocial } from './social-auth.js';
 import { createCricketReference } from './cricket-reference.js';
+import { createInternationalFeed } from './international-feed.js';
 import { createCricketHub } from './cricket-hub.js';
 import { openStore } from './store.js';
 
@@ -25,7 +26,7 @@ const inputText = (value, max) => {
 
 export async function createMatchServer({
   databasePath = ':memory:', intervalMs = 2600, autoSimulate = true, random = Math.random,
-  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath,
+  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath, international: internationalConfig,
 } = {}) {
   const reference = createCricketReference(worldRankingsPath);
   const store = openStore(databasePath);
@@ -55,6 +56,7 @@ export async function createMatchServer({
 
   let latest = readBall(sql('SELECT * FROM balls WHERE match_id = ? ORDER BY seq DESC LIMIT 1').get(matchId));
   const cricket = createCricketHub(store, latest);
+  const international = createInternationalFeed(store, internationalConfig);
   let lastTick = Date.now();
   let stopping = false;
   const codeLimit = rateLimit(25, 60_000);
@@ -274,6 +276,14 @@ export async function createMatchServer({
     cacheReference(res).json(team);
   });
 
+  app.get('/api/international', (_req, res) => res.json(international.overview()));
+  app.get('/api/international/:id', (req, res) => {
+    if (!/^(?:wiki-[a-f0-9]{20}|(?:cs|sr)-\d{1,20})$/.test(req.params.id)) return fail(res, 404, 'Match not found.');
+    const match = international.match(req.params.id);
+    if (!match) return fail(res, 404, 'Match not found.');
+    res.json(match);
+  });
+
   app.get('/api/cricket', (_req, res) => res.json(cricket.overview()));
   app.get('/api/matches', (_req, res) => {
     const summary = sql('SELECT * FROM innings_summaries WHERE match_id = ? ORDER BY innings DESC LIMIT 1').get(matchId);
@@ -415,7 +425,8 @@ export async function createMatchServer({
     if (!team) return res.status(404).send('Team profile not found.');
     res.sendFile('team.html', { root: publicDir });
   });
-  app.get('/cricket', (_req, res) => res.sendFile('cricket.html', { root: publicDir }));
+  app.get(['/', '/cricket'], (_req, res) => res.sendFile('cricket.html', { root: publicDir }));
+  app.get('/demo', (_req, res) => res.sendFile('index.html', { root: publicDir }));
   app.use(express.static(publicDir, { maxAge: 0 }));
   app.use((_req, res) => res.status(404).send('Page not found.'));
   app.use((error, _req, res, next) => {
@@ -461,7 +472,8 @@ export async function createMatchServer({
       clearInterval(timer);
       clearInterval(maintenance);
       hub.stop();
-    push.stop();
+      push.stop();
+      international.stop();
       if (server.listening) {
         const closed = new Promise(resolve => server.close(resolve));
         const deadline = setTimeout(() => server.closeAllConnections(), 4000);

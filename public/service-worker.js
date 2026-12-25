@@ -1,5 +1,5 @@
-const version = 'krikbuzz-shell-v4';
-const shell = ['/', '/styles.css', '/app.js', '/engagement.js', '/stadium.jpg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+const version = 'krikbuzz-shell-v5';
+const shell = ['/', '/demo', '/cricket.js', '/hub.css', '/reference-ui.js', '/styles.css', '/app.js', '/engagement.js', '/stadium.jpg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(shell)).then(() => self.skipWaiting()));

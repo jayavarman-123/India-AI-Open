@@ -20,6 +20,10 @@ const config = {
   },
   relay,
   worldRankingsPath: env.CRICKET_RANKINGS_PATH,
+  international: {
+    enabled: env.INTERNATIONAL_FEED_ENABLED !== 'false',
+    liveKey: env.CRICKET_LIVE_API_KEY, liveAccess: env.CRICKET_LIVE_ACCESS || 't',
+  },
   databasePath: env.DATABASE_PATH || './data/krikbuzz.sqlite',
   admin: credentials('ADMIN'), fan: credentials('FAN'), publicOrigin: env.PUBLIC_ORIGIN,
   trustProxy: env.TRUST_PROXY_HOPS ? Number(env.TRUST_PROXY_HOPS) : false,

@@ -4,62 +4,74 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b101c">
-  <meta name="description" content="Fixtures, scorecards, standings and cricket coverage from the Krikbuzz Live demo.">
-  <title>Cricket hub · Krikbuzz Live</title>
+  <meta name="description" content="International cricket fixtures, real results, national teams and scorecards.">
+  <title>International Cricket · Krikbuzz Live</title>
   <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/hub.css">
   <script type="module" src="/cricket.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#matches">Skip to matches</a>
   <header class="topbar">
-    <div class="frame header-inner">
+    <div class="frame header-inner international-header">
       <a class="brand" href="/" aria-label="Krikbuzz Live home"><span class="brand-icon" aria-hidden="true"></span><span>Krikbuzz<span class="brand-live">Live</span></span></a>
-      <a class="button button-quiet" href="/">Live match</a>
+      <nav aria-label="Cricket pages">
+        <a class="button button-quiet" href="/rankings">Rankings</a>
+        <a class="button button-quiet" href="/login">Sign in</a>
+      </nav>
     </div>
   </header>
-  <main class="frame cricket-hub">
-    <div class="hub-hero">
+  <main class="frame international-hub" id="matches">
+    <header class="international-hero">
       <div>
-        <p class="hub-label">INDIA &amp; AUSTRALIA</p>
-        <h1>Cricket hub</h1>
-        <p>Fixtures, results and form from the Krikbuzz demo series.</p>
+        <h1>International cricket</h1>
+        <p>Men’s and women’s Tests, ODIs and T20Is.</p>
       </div>
-      <a class="button button-primary" href="/">Watch the live demo</a>
-    </div>
-    <nav class="hub-nav" aria-label="Cricket hub">
-      <a href="#fixtures">Fixtures</a>
-      <a href="#results">Results</a>
-      <a href="#stats">Stats</a>
-      <a href="#reports">Reports</a>
-      <a href="/rankings">World rankings</a>
-      <a href="/teams/IND">India squad</a>
-      <a href="/teams/AUS">Australia squad</a>
+      <div class="feed-indicator" id="feed-indicator"><span></span> <p id="source-status" role="status">Connecting to match feeds…</p></div>
+    </header>
+    <nav class="international-nav" aria-label="Squads">
+      <a href="/teams/IND">India squad <span aria-hidden="true">↗</span></a>
+      <a href="/teams/AUS">Australia squad <span aria-hidden="true">↗</span></a>
     </nav>
-    <p class="hub-status" id="hub-status" role="status">Loading cricket data…</p>
-    <button class="button button-quiet" id="retry-hub" hidden>Retry</button>
-    <div id="hub-content" hidden>
-      <section class="hub-section" id="fixtures" aria-labelledby="fixtures-title">
-        <div class="hub-heading"><div><h2 id="fixtures-title">Fixture calendar</h2><p>Illustrative fixtures · local times</p></div></div>
-        <div class="fixture-grid" id="fixture-list"></div>
-      </section>
-      <section class="hub-section" id="results" aria-labelledby="results-title">
-        <div class="hub-heading"><div><h2 id="results-title">Recent results</h2><p>Completed demo games with scorecards</p></div></div>
-        <div class="result-list" id="result-list"></div>
-      </section>
-      <section class="hub-section" id="stats" aria-labelledby="stats-title">
-        <div class="hub-heading"><div><h2 id="stats-title">Series stats</h2><p id="sample-caption"></p></div></div>
-        <div class="stats-grid">
-          <div class="hub-table"><h3>Standings</h3><div id="standings-table"></div></div>
-          <div class="hub-table"><h3>Batting leaders</h3><div id="batting-table"></div></div>
+    <section class="international-board" aria-labelledby="matches-heading">
+      <h2 id="matches-heading">Matches</h2>
+      <div class="section-controls">
+        <div class="match-tabs" role="group" aria-label="Match status">
+          <button type="button" data-phase="live" aria-pressed="false">Live <span id="live-count">0</span></button>
+          <button type="button" data-phase="upcoming" aria-pressed="false">Schedule</button>
+          <button type="button" data-phase="results" aria-pressed="true">Results</button>
         </div>
-      </section>
-      <section class="hub-section" id="reports" aria-labelledby="reports-title">
-        <div class="hub-heading"><div><h2 id="reports-title">Reports &amp; guides</h2><p>Demo match recaps and original cricket explainers</p></div></div>
-        <div class="report-grid" id="report-list"></div>
-      </section>
-    </div>
+        <div class="match-filters">
+          <label for="match-format"><span class="sr-only">Match format</span>
+            <select id="match-format"><option value="">All formats</option><option value="test">Test</option><option value="odi">ODI</option><option value="t20i">T20I</option></select>
+          </label>
+          <label for="match-division"><span class="sr-only">Competition</span>
+            <select id="match-division"><option value="">All teams</option><option value="mens">Men</option><option value="womens">Women</option></select>
+          </label>
+          <label for="match-search"><span class="sr-only">Find a team or series</span>
+            <input type="search" id="match-search" placeholder="Find a team or series…" maxlength="80">
+          </label>
+        </div>
+      </div>
+      <p id="match-state" class="match-message" role="status">Loading international matches…</p>
+      <button class="button button-quiet" id="retry-matches" type="button" hidden>Refresh matches</button>
+      <div class="international-layout" id="international-layout">
+        <div class="international-grid" id="match-list"></div>
+        <aside class="match-detail" id="match-detail" aria-labelledby="detail-title" hidden>
+          <div class="detail-heading">
+            <h2 id="detail-title" tabindex="-1">Match details</h2>
+            <button type="button" id="close-detail" class="button button-quiet" aria-label="Close match details">Close</button>
+          </div>
+          <div id="detail-body"></div>
+        </aside>
+      </div>
+    </section>
   </main>
-  <footer class="frame page-footer"><span>Krikbuzz Live</span><span>Simulated cricket data</span></footer>
+  <footer class="frame page-footer international-footer">
+    <span>Krikbuzz Live</span>
+    <p>Schedule and result facts from <a href="https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy">Wikipedia</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA</a>). Ball-by-ball scorecards from <a href="https://cricsheet.org/licensing/">Cricsheet</a> (ODC Attribution).</p>
+  </footer>
 </body>
 </html>
