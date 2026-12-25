@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { get } from 'node:http';
 import test from 'node:test';
 import { createMatchServer } from '../src/app.js';
 
 const fan = { email: 'new-fan@example.test', password: 'fixtures-only-test-password', name: 'New Fan' };
+
+function oauthStart(app, path, origin) {
+  return new Promise((resolve, reject) => {
+    get(app.origin + path, { headers: { Host: new URL(origin).host }, signal: AbortSignal.timeout(3500) }, response => {
+      response.resume();
+      resolve(response.headers);
+    }).on('error', reject);
+  });
+}
 
 async function start(t, options = {}) {
   const app = await createMatchServer({ autoSimulate: false, ...options });
@@ -91,19 +101,24 @@ test('social callbacks require browser-bound state, issue one handoff, and never
   const app = await start(t, { social: { origin: configuredOrigin, providers: { google: adapter } } });
   const startPath = '/api/auth/social/google/start';
   const completePath = '/api/auth/social/complete';
-  async function flow() {
-    const response = await app.request(startPath);
-    const location = new URL(response.headers.get('location'));
+  async function flow(next = '') {
+    const headers = await oauthStart(app, startPath + (next ? '?next=' + encodeURIComponent(next) : ''), configuredOrigin);
+    const location = new URL(headers.location);
     return {
       callback: '/api/auth/social/google/callback?code=fixture&state=' + location.searchParams.get('state'),
-      cookie: response.headers.get('set-cookie').split(';')[0],
+      cookie: headers['set-cookie'][0].split(';')[0],
     };
   }
 
-  const first = await flow();
+  const alias = await app.request(startPath + '?next=' + encodeURIComponent('/demo#fan-chat'));
+  assert.equal(alias.headers.get('location'), configuredOrigin + startPath + '?next=%2Fdemo%23fan-chat');
+  assert.equal(alias.headers.get('set-cookie'), null);
+  const unsafe = await app.request(startPath + '?next=' + encodeURIComponent('//unrelated.example.test'));
+  assert.equal(unsafe.headers.get('location'), configuredOrigin + startPath);
+  const first = await flow('/demo#fan-chat');
   assert.equal((await app.request(first.callback)).headers.get('location'), '/login?social=expired');
   const accepted = await app.request(first.callback, { headers: { Cookie: first.cookie } });
-  assert.equal(accepted.headers.get('location'), '/login?social=complete');
+  assert.equal(accepted.headers.get('location'), '/login?social=complete&next=%2Fdemo%23fan-chat');
   const handoffCookie = accepted.headers.getSetCookie().find(cookie => cookie.startsWith('krikbuzz_handoff='));
   assert.match(handoffCookie, /HttpOnly/i);
   const cookie = handoffCookie.split(';')[0];
@@ -120,6 +135,59 @@ test('social callbacks require browser-bound state, issue one handoff, and never
   subject = 'provider-identity-2';
   const collision = await flow();
   assert.equal((await app.request(collision.callback, { headers: { Cookie: collision.cookie } })).headers.get('location'), '/login?social=existing');
+});
+
+test('configured Google and Facebook starts use the canonical callback and Facebook requires email verification', async t => {
+  const origin = 'http://127.0.0.1:3000';
+  const google = { clientId: 'google-fixture', clientSecret: 'google-fixture-secret' };
+  const facebook = {
+    clientId: 'facebook-fixture', clientSecret: 'facebook-fixture-secret',
+    async fetcher(url, request) {
+      if (url.pathname.endsWith('/oauth/access_token')) {
+        assert.equal(url.searchParams.get('redirect_uri'), origin + '/api/auth/social/facebook/callback');
+        return Response.json({ access_token: 'test-token' });
+      }
+      assert.match(url.pathname, /\/me$/);
+      assert.equal(request.headers.Authorization, 'Bearer test-token');
+      return Response.json({ id: 'facebook-user', name: 'Facebook Fan', email: 'facebook-fan@example.test' });
+    },
+  };
+  const configured = { origin, google, facebook };
+  const app = await start(t, { social: configured, email: { send() {} } });
+  const options = await (await app.request('/api/auth/options')).json();
+  assert.deepEqual(options.providers, ['google', 'facebook']);
+  assert.deepEqual(options.socialSignIn.statuses, { google: 'ready', facebook: 'ready' });
+  assert.doesNotMatch(JSON.stringify(options), /fixture-secret/);
+
+  const googleStart = new URL((await oauthStart(app, '/api/auth/social/google/start', origin)).location);
+  assert.equal(googleStart.origin, 'https://accounts.google.com');
+  assert.equal(googleStart.searchParams.get('redirect_uri'), origin + '/api/auth/social/google/callback');
+  assert.equal(googleStart.searchParams.get('code_challenge_method'), 'S256');
+  assert.ok(googleStart.searchParams.get('nonce'));
+
+  const initiated = await oauthStart(app, '/api/auth/social/facebook/start', origin);
+  const facebookStart = new URL(initiated.location);
+  assert.equal(facebookStart.origin, 'https://www.facebook.com');
+  assert.equal(facebookStart.searchParams.get('redirect_uri'), origin + '/api/auth/social/facebook/callback');
+  const state = facebookStart.searchParams.get('state');
+  const binding = initiated['set-cookie'][0].split(';')[0];
+  const accepted = await app.request('/api/auth/social/facebook/callback?code=fixture&state=' + state,
+    { headers: { Cookie: binding } });
+  assert.equal(accepted.headers.get('location'), '/login?social=complete');
+  const handoff = accepted.headers.getSetCookie().find(cookie => cookie.startsWith('krikbuzz_handoff=')).split(';')[0];
+  const session = await (await app.post('/api/auth/social/complete', {}, undefined, { Cookie: handoff, Origin: origin })).json();
+  assert.equal(session.user.email, 'facebook-fan@example.test');
+  assert.equal(session.user.emailVerified, false);
+  assert.equal(session.verificationRequired, true);
+
+  const withoutMail = await start(t, { social: configured });
+  const pending = await (await withoutMail.request('/api/auth/options')).json();
+  assert.deepEqual(pending.providers, ['google']);
+  assert.equal(pending.socialSignIn.statuses.facebook, 'email');
+  const invalidOrigin = await start(t, { social: { ...configured, origin: 'http://public.example.test' } });
+  const invalid = await (await invalidOrigin.request('/api/auth/options')).json();
+  assert.deepEqual(invalid.providers, []);
+  assert.deepEqual(invalid.socialSignIn.statuses, { google: 'origin', facebook: 'origin' });
 });
 
 test('cricket hub projects completed results, scorecards, standings, and batting figures', async t => {

@@ -69,14 +69,18 @@ Open `/login` to sign in or create an account. The score and Cricket hub remain 
 
 For real email delivery, set `AUTH_EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM`. Set `AUTH_CODE_SECRET` to a persistent random secret of at least 32 characters. Generate one privately using `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Store credentials in the hosting environment. Codes expire after 10 minutes. Resends use a 60-second cooldown and an hourly limit. Five failed guesses lock a code.
 
-Set `AUTH_ORIGIN` to the exact browser origin. For a local callback example, use `http://127.0.0.1:3000`. On a public host, use its HTTPS origin. Register the exact callback URLs in the provider dashboards:
+Set `AUTH_ORIGIN` to the exact browser origin. For local Google testing, use `http://127.0.0.1:3000` and open the app at that address. On a public host, use its HTTPS origin. Register the exact callback URLs in the provider dashboards.
 
 | Provider | Environment variables | Callback path |
 | --- | --- | --- |
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `/api/auth/social/google/callback` |
 | Facebook | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`, optional `FACEBOOK_GRAPH_VERSION` | `/api/auth/social/facebook/callback` |
 
-Facebook sign-in requires an enabled email verification transport. In production, use SMTP. Google addresses outside a Google-managed email domain also require a separate verification code. If an email already has a Krikbuzz account, use that account’s original sign-in method. Configure consent screens, test users and required provider approvals in your own accounts. [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) · [Meta Graph API and Facebook Login](https://developers.facebook.com/docs/graph-api/get-started).
+1. In Google Auth Platform, select your Krikbuzz Cloud project, configure the consent screen, and create an OAuth client of type **Web application**. Add `http://127.0.0.1:3000/api/auth/social/google/callback` under **Authorized redirect URIs** for a local test. For the public preview, register its exact HTTPS callback and use its URL as the sign-in origin. [Google Auth Platform clients](https://console.cloud.google.com/auth/clients) · [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).
+2. In Meta for Developers, create or select the Krikbuzz app, configure **Facebook Login**, and add the HTTPS callback under **Valid OAuth Redirect URIs**. Use an account with an app role while testing in development mode. Permission access for public users is managed in Meta. [Meta app dashboard](https://developers.facebook.com/apps/) · [Facebook Login settings](https://developers.facebook.com/documentation/facebook-login/guides/advanced/manual-flow).
+3. Save the client IDs and secrets in your server's private environment. Use the Git-ignored `.env` for local tests. Restart the corresponding app and open `/login` to see which providers are ready.
+
+Facebook sign-in requires an enabled email verification transport. In production, use SMTP. Google addresses outside a Google-managed email domain also require a separate verification code. If an email already has a Krikbuzz account, use that account’s original sign-in method. If a temporary preview hostname changes, register the new callback and update `AUTH_ORIGIN` before testing the new address.
 
 Without a configured email transport, the original signup/login demo API still works. Use SMTP with verification enabled on a public deployment.
 

@@ -1,12 +1,13 @@
+import { safeAccountReturn } from './account-return.js';
+
 const $ = id => document.getElementById(id);
 const accountKey = 'krikbuzz-account-v1';
 const pendingKey = 'krikbuzz-email-pending-v1';
 const returnKey = 'krikbuzz-auth-return-v1';
 const params = new URLSearchParams(location.search);
-const safeReturn = path => path === '/cricket' || path === '/' || /^\/demo(?:#(?:match|leaderboard|fan-chat))?$/.test(path ?? '') ? path : '/';
 const requested = params.get('next');
-if (requested) sessionStorage.setItem(returnKey, safeReturn(requested));
-const next = safeReturn(sessionStorage.getItem(returnKey));
+if (requested) sessionStorage.setItem(returnKey, safeAccountReturn(requested));
+const next = safeAccountReturn(sessionStorage.getItem(returnKey));
 $('guest-link').href = next;
 let options = {};
 let mode = 'login';
@@ -187,19 +188,36 @@ $('restart').addEventListener('click', () => {
 
 async function initialize() {
   try { options = await request('options', { method: 'GET' }); } catch {}
+  const providerNames = { google: 'Google', facebook: 'Facebook' };
+  const problems = {
+    credentials: 'needs app credentials',
+    origin: 'needs a registered callback URL',
+    email: 'needs an email verification service',
+    configuration: 'needs its app configuration checked',
+  };
+  const pendingProviders = [];
   for (const link of document.querySelectorAll('[data-provider]')) {
     const provider = link.dataset.provider;
     if (options.providers?.includes(provider)) {
-      link.href = '/api/auth/social/' + provider + '/start';
+      const start = new URL('/api/auth/social/' + provider + '/start', options.socialSignIn?.origin ?? location.origin);
+      if (next !== '/') start.searchParams.set('next', next);
+      link.href = start.href;
       link.removeAttribute('aria-disabled');
+    } else {
+      const problem = problems[options.socialSignIn?.statuses?.[provider]];
+      if (problem) pendingProviders.push(providerNames[provider] + ' ' + problem + '.');
     }
   }
-  $('provider-note').textContent = options.providers?.length ? 'Available providers are enabled.' : 'Social sign-in is unavailable on this instance.';
+  $('provider-note').textContent = pendingProviders.length ? pendingProviders.join(' ') + ' You can continue with email.'
+    : 'Social sign-in is temporarily unavailable. You can continue with email.';
   const social = params.get('social');
   if (social) history.replaceState(null, '', '/login');
   if (social === 'complete') {
     try { await complete(await request('social/complete', { body: {} })); }
-    catch (error) { notice(error.message || 'Social sign-in failed.', true); }
+    catch (error) {
+      showMode('login');
+      notice(error.message || 'Social sign-in failed.', true);
+    }
     return;
   }
   if (pending?.token && pending?.user?.email) {

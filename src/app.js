@@ -227,6 +227,7 @@ export async function createMatchServer({
 
   app.get('/api/auth/options', (_req, res) => res.json({
     emailVerification: verification.enabled, localMailbox: verification.local, providers: social.providers,
+    socialSignIn: { origin: social.origin, statuses: social.statuses },
   }));
   app.use('/api/auth/social', (req, res, next) => {
     if (!limit(req, res, authLimit)) next();

@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import * as oidc from 'openid-client';
 import express from 'express';
 import { emailAddress } from './auth.js';
+import { safeAccountReturn } from '../public/account-return.js';
 
 const id = () => randomBytes(32).toString('base64url');
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -88,35 +89,65 @@ function cookieValue(header, name) {
 export function createSocial({ sql }, auth, email, {
   origin: originValue, google, facebook, providers: supplied,
 } = {}) {
-  const configured = supplied || {
-    ...(google?.clientId && google.clientSecret ? { google: googleProvider({ ...google, allowExternal: email.enabled }) } : {}),
-    ...(facebook?.clientId && facebook.clientSecret && email.enabled ? { facebook: facebookProvider(facebook) } : {}),
-  };
-  const providers = new Map(Object.entries(configured));
-  const origin = originValue ? new URL(originValue) : null;
-  if (providers.size && (!origin || origin.origin !== originValue ||
-      (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname))))) {
-    throw new Error('Set AUTH_ORIGIN to the exact HTTPS origin or local loopback origin for social sign-in.');
+  const parsed = originValue ? URL.parse(originValue) : null;
+  const loopback = parsed?.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+  const origin = parsed && parsed.origin === originValue && (parsed.protocol === 'https:' || loopback) ? parsed : null;
+  const providers = new Map();
+  const statuses = {};
+  for (const [name, settings] of [['google', google], ['facebook', facebook]]) {
+    const override = supplied?.[name];
+    if (!override && !(settings?.clientId?.trim() && settings?.clientSecret?.trim())) {
+      statuses[name] = 'credentials';
+    } else if (!origin) {
+      statuses[name] = 'origin';
+    } else if (!override && name === 'facebook' && !email.enabled) {
+      statuses[name] = 'email';
+    } else {
+      try {
+        const adapter = override ?? (name === 'google' ? googleProvider({ ...settings, allowExternal: email.enabled })
+          : facebookProvider(settings));
+        providers.set(name, adapter);
+        statuses[name] = 'ready';
+      } catch {
+        statuses[name] = 'configuration';
+        console.warn(JSON.stringify({ event: 'social_configuration_failed', provider: name }));
+      }
+    }
   }
   const cookie = { httpOnly: true, sameSite: 'lax', secure: origin?.protocol === 'https:', path: '/api/auth/social' };
   const router = express.Router();
-  const outcome = (res, notice) => res.redirect(303, '/login?social=' + notice);
+  const outcome = (res, notice, returnPath = '/') => {
+    const query = new URLSearchParams({ social: notice });
+    if (returnPath !== '/') query.set('next', returnPath);
+    return res.redirect(303, '/login?' + query);
+  };
   const callbackUrl = provider => new URL('/api/auth/social/' + provider + '/callback', origin);
   const signInResponse = user => ({ ...auth.issue(user), verificationRequired: email.enabled && !user.email_verified_at });
 
   router.get('/:provider/start', async (req, res) => {
     const { provider } = req.params;
     const adapter = providers.get(provider);
-    if (!adapter) return outcome(res, 'unavailable');
+    const returnPath = safeAccountReturn(req.query.next);
+    if (!adapter) return outcome(res, 'unavailable', returnPath);
+    if (req.protocol + '://' + req.get('host') !== origin.origin) {
+      const canonical = new URL('/api/auth/social/' + provider + '/start', origin);
+      if (returnPath !== '/') canonical.searchParams.set('next', returnPath);
+      return res.redirect(303, canonical.href);
+    }
     const state = id();
     const binding = id();
     const verifier = oidc.randomPKCECodeVerifier();
     const nonce = oidc.randomNonce();
-    const redirect = await adapter.authorize(callbackUrl(provider).href, { state, verifier, nonce });
-    sql('INSERT INTO social_flows VALUES (?, ?, ?, ?, ?, ?)')
-      .run(digest(state), digest(binding), provider, verifier, nonce, Date.now() + flowLifetime);
-    res.cookie('krikbuzz_social', binding, { ...cookie, maxAge: flowLifetime });
-    res.redirect(303, redirect.href);
+    try {
+      const redirect = await adapter.authorize(callbackUrl(provider).href, { state, verifier, nonce });
+      sql('INSERT INTO social_flows(state_hash, binding_hash, provider, verifier, nonce, expires, return_path) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(digest(state), digest(binding), provider, verifier, nonce, Date.now() + flowLifetime, returnPath);
+      res.cookie('krikbuzz_social', binding, { ...cookie, maxAge: flowLifetime });
+      return res.redirect(303, redirect.href);
+    } catch {
+      console.warn(JSON.stringify({ event: 'social_start_failed', provider }));
+      return outcome(res, 'failed', returnPath);
+    }
   });
 
   router.get('/:provider/callback', async (req, res) => {
@@ -127,29 +158,29 @@ export function createSocial({ sql }, auth, email, {
     if (!adapter || !binding || !isId(state)) return outcome(res, 'expired');
     const flow = sql(`
       DELETE FROM social_flows WHERE state_hash = ? AND binding_hash = ? AND provider = ? AND expires > ?
-      RETURNING verifier, nonce
+      RETURNING verifier, nonce, return_path AS returnPath
     `).get(digest(state), digest(binding), provider, Date.now());
     if (!flow) return outcome(res, 'expired');
     res.clearCookie('krikbuzz_social', cookie);
-    if (req.query.error) return outcome(res, 'cancelled');
+    if (req.query.error) return outcome(res, 'cancelled', flow.returnPath);
     try {
       const callback = callbackUrl(provider);
       callback.search = new URL(req.originalUrl, origin).search;
       const profile = await adapter.profile(callback, { ...flow, state });
       const address = emailAddress(profile?.email);
       if (!address || typeof profile.subject !== 'string' || !profile.subject || profile.subject.length > 255) {
-        return outcome(res, 'email');
+        return outcome(res, 'email', flow.returnPath);
       }
       const name = (typeof profile.name === 'string' ? profile.name.replace(/[\x00-\x1f]/g, '').trim().slice(0, 40) : '') || 'Cricket Fan';
       const user = auth.fromProvider({ ...profile, provider, name, email: address });
-      if (!user) return outcome(res, 'existing');
+      if (!user) return outcome(res, 'existing', flow.returnPath);
       const handoff = id();
       sql('INSERT INTO social_handoffs VALUES (?, ?, ?)').run(digest(handoff), user.id, Date.now() + handoffLifetime);
       res.cookie('krikbuzz_handoff', handoff, { ...cookie, sameSite: 'strict', maxAge: handoffLifetime });
-      outcome(res, 'complete');
+      outcome(res, 'complete', flow.returnPath);
     } catch {
       console.warn(JSON.stringify({ event: 'social_callback_failed', provider }));
-      outcome(res, 'failed');
+      outcome(res, 'failed', flow.returnPath);
     }
   });
 
@@ -164,7 +195,7 @@ export function createSocial({ sql }, auth, email, {
   });
 
   return {
-    router, providers: [...providers.keys()],
+    router, providers: [...providers.keys()], statuses, origin: origin?.origin ?? null,
     clean(now) {
       sql('DELETE FROM social_flows WHERE expires <= ?').run(now);
       sql('DELETE FROM social_handoffs WHERE expires <= ?').run(now);

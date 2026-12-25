@@ -29,7 +29,7 @@ export function openStore(path) {
     ) STRICT;
     CREATE TABLE IF NOT EXISTS social_flows (
       state_hash TEXT PRIMARY KEY, binding_hash TEXT NOT NULL, provider TEXT NOT NULL,
-      verifier TEXT NOT NULL, nonce TEXT NOT NULL, expires INTEGER NOT NULL
+      verifier TEXT NOT NULL, nonce TEXT NOT NULL, expires INTEGER NOT NULL, return_path TEXT NOT NULL DEFAULT '/'
     ) STRICT;
     CREATE TABLE IF NOT EXISTS social_handoffs (
       code_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL
@@ -77,6 +77,9 @@ export function openStore(path) {
   `);
   if (!db.prepare('PRAGMA table_info(users)').all().some(column => column.name === 'email_verified_at')) {
     db.exec('ALTER TABLE users ADD COLUMN email_verified_at TEXT');
+  }
+  if (!db.prepare('PRAGMA table_info(social_flows)').all().some(column => column.name === 'return_path')) {
+    db.exec("ALTER TABLE social_flows ADD COLUMN return_path TEXT NOT NULL DEFAULT '/'");
   }
   const statements = new Map();
   const sql = query => {
