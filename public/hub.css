@@ -57,7 +57,9 @@
 .score-table th { color: #afc1d2; }
 .score-table th:not(:first-child), .score-table td:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .international-footer a { color: var(--mint); text-decoration: underline; text-underline-offset: 2px; }
-.international-footer { flex-wrap: wrap; gap: 4px 9px; }
+.international-footer { align-items: baseline; flex-wrap: wrap; gap: 4px 9px; }
+.data-credits summary { cursor: pointer; }
+.data-credits p { margin-top: 5px; max-width: 43rem; }
 @media (max-width: 790px) {
   .international-layout:has(.match-detail:not([hidden])) { grid-template-columns: 1fr; }
   .international-layout:has(.match-detail:not([hidden])) .match-detail { grid-row: 1; }
