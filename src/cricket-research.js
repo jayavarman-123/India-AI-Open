@@ -150,6 +150,7 @@ function collect(html, title, plan, question) {
   const candidates = [];
   const titleTerms = new Set(keyWords(title));
   const terms = keyWords(question).filter(token => !titleTerms.has(token));
+  const years = terms.filter(token => /^(?:19|20)\d{2}$/.test(token));
   let heading = '';
   for (const node of walk(parse(html))) {
     if (/^h[1-6]$/.test(node.tagName ?? '')) heading = words(node);
@@ -176,6 +177,7 @@ function collect(html, title, plan, question) {
       if (sentence.length < 36 || sentence.length > 420 || !/[.!?]$/.test(sentence) ||
           (plan.metric && !plan.metric.test(sentence)) || (plan.numeric && !publishedNumber.test(sentence))) continue;
       const present = new Set(keyWords(sentence));
+      if (!years.every(year => present.has(year))) continue;
       if (plan.retirement) {
         if (/\b(?:should have|would|called for|asked .* to retire|thought to retire)\b/i.test(sentence) ||
             !/\b(?:19|20)\d{2}\b/.test(sentence)) continue;
@@ -196,6 +198,21 @@ function collect(html, title, plan, question) {
 export function createCricketResearch({ enabled, ai, fetcher = fetch, now = Date.now } = {}) {
   const cache = new Map();
   const pending = new Map();
+  const pages = new Map();
+  const pageRequests = new Map();
+  function loadPage(title) {
+    const saved = pages.get(title);
+    if (saved?.until > now()) return saved.html;
+    if (pageRequests.has(title)) return pageRequests.get(title);
+    const work = getBytes(wikiEndpoint(title), 3_000_000, fetcher, {}, 5000).then(bytes => {
+      const html = bytes.toString('utf8');
+      if (pages.size >= 4) pages.delete(pages.keys().next().value);
+      pages.set(title, { html, until: now() + 30 * 60_000 });
+      return html;
+    }).finally(() => pageRequests.delete(title));
+    pageRequests.set(title, work);
+    return work;
+  }
   async function findTitle(plan) {
     if (plan.title) return plan.title;
     const query = plan.topic ?? plan.search;
@@ -219,13 +236,13 @@ export function createCricketResearch({ enabled, ai, fetcher = fetch, now = Date
   }
   async function research(question, plan) {
     let title = plan.title ?? plan.topic;
-    let html = plan.topic ? await getBytes(wikiEndpoint(plan.topic), 3_000_000, fetcher, {}, 2600).catch(() => null) : null;
+    let html = plan.topic ? await Promise.resolve(loadPage(plan.topic)).catch(() => null) : null;
     if (!html) {
       title = await findTitle(plan);
       if (!title) return null;
-      html = await getBytes(wikiEndpoint(title), 3_000_000, fetcher, {}, 4200);
+      html = await loadPage(title);
     }
-    const result = collect(html.toString('utf8'), title, plan, question);
+    const result = collect(html, title, plan, question);
     const citation = wikiCredit(wikiPage(title), 'Wikipedia · ' + title);
     if (result.formatted) return { answer: result.answer, citations: [citation], excerpt: true };
     if (!result.choices?.length) return null;

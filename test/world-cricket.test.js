@@ -170,6 +170,7 @@ test('Ask retrieves deeper cricket facts and limits the separate AI to verified 
     Example_Batter: '<table><tbody><tr><th>Competition</th><th>Test</th><th>ODI</th></tr><tr><th>Batting average</th><td>45.00</td><td>58.74</td></tr></tbody></table>',
   };
   let modelCalls = 0;
+  let playerPageReads = 0;
   const app = await createMatchServer({
     autoSimulate: false,
     askAI: { key: 'fixture-key', model: 'fixture-model', baseUrl: 'https://ask.invalid/v1',
@@ -185,6 +186,7 @@ test('Ask retrieves deeper cricket facts and limits the separate AI to verified 
     knowledge: { enabled: true, async fetcher(url) {
       if (url.pathname === '/w/api.php') return Response.json({ query: { pages: [] } });
       const title = decodeURIComponent(url.pathname.split('/').at(-2));
+      if (title === 'Example_Player') playerPageReads++;
       const html = tables[title] ?? '<p>The player retired from all forms of cricket in November 2013.</p><p>He retired from international cricket after his final match on 16 November 2013.</p>';
       return new Response(html);
     } },
@@ -205,6 +207,8 @@ test('Ask retrieves deeper cricket facts and limits the separate AI to verified 
   assert.match(await ask('What is Example Batter’s ODI batting average?'), /58\.74/);
   assert.equal(modelCalls, 0);
   assert.match(await ask('When did Example Player retire?'), /16 November 2013/);
+  assert.match(await ask('When did Example Player retire from international cricket?'), /16 November 2013/);
+  assert.equal(playerPageReads, 1);
   assert.equal(await ask('When did Second Player retire?', '/api/matches/demo/ask'), 'The player retired from all forms of cricket in November 2013.');
   assert.equal(modelCalls, 2);
 });
