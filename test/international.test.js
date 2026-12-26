@@ -146,7 +146,12 @@ test('asynchronous feed publishes real matches, preserves the demo API, and expo
   assert.match(home, /International cricket/);
   assert.match(home, /data-phase="live" aria-pressed="true"/);
   assert.match(home, /href="\/demo"[^>]*>Live<\/a>/);
-  assert.match(await (await fetch(root + '/demo')).text(), /Live demo/);
+  const demo = await (await fetch(root + '/demo')).text();
+  assert.match(demo, /Live demo/);
+  for (const page of [home, demo]) {
+    assert.match(page, /name="question"/);
+    assert.doesNotMatch(page, /voice-question|voice-status/);
+  }
   let state;
   for (let count = 0; count < 50; count++) {
     state = await (await fetch(root + '/api/international')).json();

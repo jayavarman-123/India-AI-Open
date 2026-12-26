@@ -66,7 +66,6 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | Two-instance Redis fan-out | Optional gateway mode. The default deployment runs one node. |
 | Offline scorecard | PWA caches the demo scorecard and up to 20 previously opened international scorecards. |
 | Wicket push notifications | Opt-in per device. The Render Blueprint provisions a persistent VAPID identity. Requires a compatible browser. |
-| Voice Ask | Records a short clip for configured transcription or uses browser speech recognition. The transcript stays editable before submission. |
 
 ## Email sign-in and password recovery
 
@@ -132,9 +131,7 @@ Set `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` and `PUSH_SUBJECT` in the server envir
 
 Sign in and choose **Enable wicket alerts** below the scoreboard. Allow notifications when prompted. A committed wicket can appear as a browser notification while the tab is closed. **Turn off wicket alerts** removes the device subscription. Delivery depends on your browser and push service. On iOS, use a supported Home Screen web app. [Browser push setup](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe), [Web Push on iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 
-Choose **Voice** in Ask the Match, allow the microphone, and speak your question. Tap **Voice** again to finish, then review and send the transcript. The recording option needs microphone access on HTTPS or localhost. With a transcriber configured, **Use audio file** also accepts a recording of up to ten seconds from a browser that blocks microphone access.
-
-For consistent support across browsers, set `VOICE_TRANSCRIBE_URL` to an OpenAI-compatible transcription endpoint, with optional `VOICE_API_KEY` and `VOICE_MODEL`. A local [Whisper server](https://github.com/ggml-org/whisper.cpp/blob/master/examples/server/README.md) can listen on `127.0.0.1:18082` and serve `/inference`. Keep the transcriber private. The app forwards up to ten seconds of English audio for transcription and does not store the clip. When a transcriber is unavailable at startup, compatible browsers can use [native speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition).
+The optional `/api/voice` endpoint for API clients uses an OpenAI-compatible transcription endpoint configured by `VOICE_TRANSCRIBE_URL`, with optional `VOICE_API_KEY` and `VOICE_MODEL`. A local [Whisper server](https://github.com/ggml-org/whisper.cpp/blob/master/examples/server/README.md) can listen on `127.0.0.1:18082` and serve `/inference`. Keep the transcriber private. The API forwards up to ten seconds of English audio for transcription and does not store the clip.
 
 ## AI usage log
 
@@ -200,6 +197,6 @@ For a production ingress, keep the public web app, REST routes, and `/ws` on one
 1. Open `/demo` in two browser windows. Find the same delivery in both. Disconnect one window for several deliveries, then reconnect and check the feed for the missing balls.
 2. Create a fan account, predict the next over, and watch the leaderboard update. Send a respectful chat message from one window and confirm it appears in the other.
 3. Ask **Who is the top scorer?** and then ask for a fact outside the stored match data. Compare the answer with the scorecard. The same answer flow supports ICC rankings and published international matches from the homepage.
-4. Enable wicket alerts and leave the tab open until a wicket occurs. Open a scorecard while online, then reload offline to verify the saved scorecard. In a supported browser, use **Voice** to dictate a question, review the text, and send it.
+4. Enable wicket alerts and leave the tab open until a wicket occurs. Open a scorecard while online, then reload offline to verify the saved scorecard.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, delivery ordering, and scale-out design.

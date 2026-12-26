@@ -80,7 +80,7 @@ Ask answers fixtures from the international feed, then uses the selected scoreca
 
 For selected single-player answers, a separate request checks an allowlisted ICC report with a bounded fetch and a deterministic numeric comparison. The check uses a short cache and never sends user questions to the publisher. A mismatch is reported without replacing or relabeling the underlying record table.
 
-Voice input uses a separate transcription path with per-IP admission limits, two concurrent requests, and a provider timeout. The browser converts short recordings to 16 kHz mono PCM and the API accepts only bounded WAV payloads. The server returns the transcript without persisting audio. The user reviews the question before the app sends it to Ask.
+The Ask form accepts typed questions. For API clients, the optional transcription endpoint accepts bounded 16 kHz mono PCM WAV payloads, with per-IP limits, two concurrent requests and a provider timeout. The server returns the transcript without persisting audio.
 
 ## International reference data
 

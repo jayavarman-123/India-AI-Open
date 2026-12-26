@@ -1,6 +1,3 @@
-import { setupVoice } from './engagement.js';
-import { browserRecording } from './voice-recording.js';
-
 export function setupAsk(endpoint) {
   const form = document.getElementById('ask-form');
   const section = document.getElementById('ask-match');
@@ -23,17 +20,6 @@ export function setupAsk(endpoint) {
   const credits = dialog.querySelector('.ask-credits');
   const creditsLinks = credits.querySelector('div');
   const close = dialog.querySelector('button');
-  const voice = section.querySelector('#voice-status');
-  const uploadButton = document.createElement('button');
-  uploadButton.type = 'button';
-  uploadButton.className = 'text-button voice-upload';
-  uploadButton.textContent = 'Use audio file';
-  uploadButton.hidden = true;
-  const audioInput = document.createElement('input');
-  audioInput.type = 'file';
-  audioInput.accept = 'audio/*';
-  audioInput.hidden = true;
-  voice.after(uploadButton, audioInput);
   let request;
   let returnFocus;
   close.addEventListener('click', () => dialog.close());
@@ -59,18 +45,6 @@ export function setupAsk(endpoint) {
     creditsLinks.replaceChildren(link, license);
     credits.hidden = false;
   }
-
-  setupVoice({
-    button: section.querySelector('#voice-question'), input,
-    status: (message, error) => {
-      voice.textContent = message;
-      voice.hidden = !message;
-      voice.dataset.error = String(Boolean(error));
-    },
-    Recognition: window.SpeechRecognition ?? window.webkitSpeechRecognition,
-    recording: browserRecording(),
-    uploadButton, audioInput,
-  });
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
