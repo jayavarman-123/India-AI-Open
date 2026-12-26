@@ -16,6 +16,7 @@ import { createInternationalFeed } from './international-feed.js';
 import { answerInternationalMatch, answerFixture, answerOvers, requestedOver } from './international-ask.js';
 import { createCricketKnowledge } from './cricket-knowledge.js';
 import { createCricketResearch } from './cricket-research.js';
+import { answerCricketHistory } from './cricket-history.js';
 import { createCricketHub } from './cricket-hub.js';
 import { openStore } from './store.js';
 import { createVoice, voiceLimit } from './voice.js';
@@ -379,6 +380,8 @@ export async function createMatchServer({
     res.json({ ...match, squads: matchSquads(match) });
   });
   const answerReference = async (question, checkSource) => {
+    const historical = answerCricketHistory(question);
+    if (historical) return historical;
     const record = await records.answer(question, checkSource);
     if (!record) return reference.answer(question, true);
     const { needsLookup, ...answer } = record;

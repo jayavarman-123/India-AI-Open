@@ -3,7 +3,7 @@ import { teamName } from './international-calendar.js';
 import { summarizeOver } from '../public/over-data.js';
 
 export const archiveUrl = 'https://cricsheet.org/downloads/recently_added_7_json.zip';
-const archiveSource = {
+export const archiveSource = {
   name: 'Cricsheet ball-by-ball data',
   url: 'https://cricsheet.org/downloads/',
   license: 'https://opendatacommons.org/licenses/by/1.0/',
@@ -34,7 +34,7 @@ function getOrCreate(map, name, row) {
   return map.get(name);
 }
 
-export function normalizeInnings(innings) {
+export function normalizeInnings(innings, { includeOvers = true } = {}) {
   const penalties = safe(innings.penalty_runs?.pre) + safe(innings.penalty_runs?.post);
   let runs = penalties;
   let extras = penalties;
@@ -74,9 +74,11 @@ export function normalizeInnings(innings) {
         if (credited.has(wicket.kind)) bowlerRow.wickets++;
       }
       wickets += dismissals;
-      const outcome = wides ? 'WD' : noballs ? 'NB' : dismissals ? 'W' : byes ? 'B' : legbyes ? 'LB'
-        : penalty ? 'P' : delivery.runs?.non_boundary ? 'R' : String(delivered);
-      rows.push({ batter, bowler, nonStriker: partner, runs: delivered, legal, extras: extraRuns, wickets: dismissals, outcome });
+      if (includeOvers) {
+        const outcome = wides ? 'WD' : noballs ? 'NB' : dismissals ? 'W' : byes ? 'B' : legbyes ? 'LB'
+          : penalty ? 'P' : delivery.runs?.non_boundary ? 'R' : String(delivered);
+        rows.push({ batter, bowler, nonStriker: partner, runs: delivered, legal, extras: extraRuns, wickets: dismissals, outcome });
+      }
     }
     if (rows.length && Number.isSafeInteger(over.over) && over.over >= 0) overDetails.push(summarizeOver(over.over + 1, rows));
   }
@@ -88,7 +90,7 @@ export function normalizeInnings(innings) {
   };
 }
 
-export function normalizeCricsheet(providerId, data) {
+export function normalizeCricsheet(providerId, data, options) {
   const { info } = data;
   if (info?.team_type !== 'international' || !formatCodes.has(info.match_type) ||
       !['male', 'female'].includes(info.gender) || info.teams?.length !== 2 ||
@@ -113,7 +115,7 @@ export function normalizeCricsheet(providerId, data) {
       return { team, names: [...new Set(names)] };
     }),
     toss: info.toss ? { team: teamName(info.toss.winner), decision: info.toss.decision } : null,
-    scorecard: (data.innings ?? []).map(normalizeInnings),
+    scorecard: (data.innings ?? []).map(innings => normalizeInnings(innings, options)),
     sources: [archiveSource],
   };
 }

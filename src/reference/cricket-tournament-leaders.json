@@ -1,0 +1,15 @@
+{
+  "2023/mens/world-cup": {
+    "source": "https://images.icc-cricket.com/image/upload/prd/qwvclbu3fdykkryklhou.pdf#page=10",
+    "runs": [
+      ["Virat Kohli", 765], ["Rohit Sharma", 597], ["Quinton de Kock", 594],
+      ["Rachin Ravindra", 578], ["Daryl Mitchell", 552], ["David Warner", 535],
+      ["Shreyas Iyer", 530], ["KL Rahul", 452], ["Rassie van der Dussen", 448], ["Mitchell Marsh", 441]
+    ],
+    "wickets": [
+      ["Mohammed Shami", 24], ["Adam Zampa", 23], ["Dilshan Madushanka", 21],
+      ["Jasprit Bumrah", 20], ["Gerald Coetzee", 20], ["Shaheen Afridi", 18],
+      ["Marco Jansen", 17], ["Josh Hazlewood", 16], ["Ravindra Jadeja", 16], ["Mitchell Santner", 16]
+    ]
+  }
+}

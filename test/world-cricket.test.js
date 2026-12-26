@@ -262,6 +262,34 @@ test('Ask checks approved ICC sources on demand and reports disagreements', asyn
   assert.equal(fetches, 2);
 });
 
+test('Ask resolves shorthand tournament questions and archived scorecards without a provider', async t => {
+  const app = await createMatchServer({ autoSimulate: false, knowledge: { enabled: false } });
+  t.after(() => app.stop());
+  app.server.listen(0, '127.0.0.1');
+  await once(app.server, 'listening');
+  const base = 'http://127.0.0.1:' + app.server.address().port;
+  const questions = [
+    ['2023 world cup winner', /19 Nov 2023 · India vs Australia\nAustralia won by 6 wickets/],
+    ['2023 World Cup final scorecard', /India 240\/10 \(50\.0 overs\) · Australia 241\/4/],
+    ['most runs 2023 world cup', /Virat Kohli — 765 runs/],
+    ['most wickets in the 2023 world cup final', /MA Starc — 3 wickets/],
+    ['2024 women’s T20 World Cup winner', /New Zealand won by 32 runs/],
+    ['2023 WTC winner', /Australia won by 209 runs/],
+    ['1983 world cup winner', /India won the 1983/],
+    ['Ireland vs England ODI result 2020-08-04', /Ireland won by 7 wickets/],
+    ['who won India vs Australia 2023 world cup', /I found 2 matches/],
+  ];
+  for (const [question, match] of questions) {
+    const response = await fetch(base + '/api/international/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+    });
+    assert.equal(response.status, 200, question);
+    const answer = await response.json();
+    assert.match(answer.answer, match, question);
+    assert.ok(answer.citations.length, question);
+  }
+});
+
 test('refreshes ICC ranking answers and restores the last good tables after restart', async () => {
   const store = openStore(':memory:');
   const config = {

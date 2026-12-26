@@ -1,0 +1,18 @@
+{
+  "mens": {
+    "source": "https://www.icc-cricket.com/media-releases/icc-mens-cricket-world-cup-the-story-so-far",
+    "winners": {
+      "1975": "West Indies", "1979": "West Indies", "1983": "India",
+      "1987": "Australia", "1992": "Pakistan", "1996": "Sri Lanka", "1999": "Australia",
+      "2003": "Australia", "2007": "Australia", "2011": "India", "2015": "Australia", "2019": "England"
+    }
+  },
+  "womens": {
+    "source": "https://www.icc-cricket.com/news/from-1973-2025-an-historic-look-at-the-women-s-world-cup",
+    "winners": {
+      "1973": "England", "1978": "Australia", "1982": "Australia", "1988": "Australia",
+      "1993": "England", "1997": "Australia", "2000": "New Zealand", "2005": "Australia",
+      "2009": "England", "2013": "Australia", "2017": "England", "2022": "Australia"
+    }
+  }
+}
