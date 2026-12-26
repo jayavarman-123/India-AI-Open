@@ -9,10 +9,10 @@ const calendarMs = 5 * 60_000;
 const archiveMs = 3 * 60 * 60_000;
 const liveMs = 60_000;
 
-export async function getBytes(url, limit, fetcher, headers = {}) {
+export async function getBytes(url, limit, fetcher, headers = {}, timeoutMs = 9_000) {
   let current = new URL(url);
   const origin = current.origin;
-  const signal = AbortSignal.timeout(9_000);
+  const signal = AbortSignal.timeout(timeoutMs);
   for (let attempts = 0; attempts < 3; attempts++) {
     const response = await fetcher(current, {
       redirect: 'manual', signal, headers: { 'User-Agent': agent, ...headers },

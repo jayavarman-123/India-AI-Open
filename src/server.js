@@ -24,6 +24,7 @@ const config = {
   worldRankingsPath: env.CRICKET_RANKINGS_PATH,
   rankings: { enabled: env.CRICKET_RANKINGS_REFRESH !== 'false' },
   records: { enabled: env.CRICKET_RECORDS_REFRESH !== 'false' },
+  knowledge: { enabled: env.CRICKET_KNOWLEDGE_LOOKUP !== 'false' },
   international: {
     enabled: env.INTERNATIONAL_FEED_ENABLED !== 'false',
     liveKey: env.CRICKET_LIVE_API_KEY, liveAccess: env.CRICKET_LIVE_ACCESS || 't',

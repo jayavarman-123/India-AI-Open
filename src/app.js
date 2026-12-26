@@ -12,12 +12,13 @@ import { createEmailVerification } from './email-verification.js';
 import { createSocial } from './social-auth.js';
 import { createCricketReference, demoSquads, matchSquads } from './cricket-reference.js';
 import { createInternationalFeed } from './international-feed.js';
-import { answerInternationalMatch } from './international-ask.js';
+import { answerInternationalMatch, answerFixture, answerOvers, requestedOver } from './international-ask.js';
+import { createCricketKnowledge } from './cricket-knowledge.js';
 import { createCricketHub } from './cricket-hub.js';
 import { openStore } from './store.js';
 import { createVoice, voiceLimit } from './voice.js';
 import { createRecordCatalog } from './cricket-records.js';
-import { demoOverBall } from '../public/over-data.js';
+import { demoOverBall, demoOvers } from '../public/over-data.js';
 
 const matchId = 'demo';
 const simulatorSquads = demoSquads();
@@ -32,7 +33,7 @@ const inputText = (value, max) => {
 
 export async function createMatchServer({
   databasePath = ':memory:', intervalMs = 2600, autoSimulate = true, random = Math.random,
-  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath, rankings, international: internationalConfig, voice: voiceConfig, records: recordConfig,
+  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath, rankings, international: internationalConfig, voice: voiceConfig, records: recordConfig, knowledge: knowledgeConfig,
 } = {}) {
   const store = openStore(databasePath);
   const { db, sql, transaction, readBall } = store;
@@ -67,6 +68,7 @@ export async function createMatchServer({
   const international = createInternationalFeed(store, internationalConfig);
   const reference = createCricketReference(worldRankingsPath, store, rankings);
   const records = createRecordCatalog(store, recordConfig);
+  const knowledge = createCricketKnowledge(knowledgeConfig);
   let lastTick = Date.now();
   let stopping = false;
   const codeLimit = rateLimit(25, 60_000);
@@ -82,6 +84,8 @@ export async function createMatchServer({
   const readAfter = (since, through) => sql(`
     SELECT * FROM balls WHERE match_id = ? AND seq > ? AND seq <= ? ORDER BY seq LIMIT ?
   `).all(matchId, since, through, replayPageSize).map(readBall);
+  const readGameDeliveries = game => game ? sql('SELECT * FROM balls WHERE match_id = ? AND innings BETWEEN ? AND ? ORDER BY seq')
+    .all(matchId, 2 * game - 1, 2 * game).map(row => demoOverBall(readBall(row))) : [];
   const summaryFromRow = row => row ? {
     innings: row.innings, highlights: JSON.parse(row.highlights), source: row.source,
   } : null;
@@ -342,6 +346,9 @@ export async function createMatchServer({
     if (!match) return fail(res, 404, 'Match not found.');
     res.json({ ...match, squads: matchSquads(match) });
   });
+  const answerReference = async (question, checkSource) => {
+    return await records.answer(question, checkSource) ?? reference.answer(question, true);
+  };
   app.post(['/api/international/ask', '/api/international/:id/ask'], async (req, res) => {
     if (limit(req, res, askLimit)) return;
     const question = inputText(req.body?.question, 300);
@@ -349,12 +356,14 @@ export async function createMatchServer({
     const id = req.params.id;
     const match = id && internationalId.test(id) ? international.match(id) : null;
     if (id && !match) return fail(res, 404, 'Match not found.');
-    const record = await records.answer(question, req.body?.checkSource === true);
-    if (record) return res.json(record);
-    const answer = reference.answer(question) ?? (match
-      ? answerInternationalMatch(question, match)
-      : 'Select an international match for match statistics, or ask about a record like most ODI centuries or an ICC ranking.');
-    res.json({ answer });
+    const referenceAnswer = await answerReference(question, req.body?.checkSource === true);
+    if (referenceAnswer) return res.json(referenceAnswer);
+    const fixture = answerFixture(question, international.overview);
+    if (fixture) return res.json(fixture);
+    const matchAnswer = match && answerInternationalMatch(question, match, matchSquads(match));
+    if (matchAnswer) return res.json({ answer: matchAnswer });
+    const topic = await knowledge.answer(question);
+    res.json(topic ?? { answer: 'I don’t have enough cricket data to answer that. Select an international match for match statistics, or ask about a ranking, record, player, tournament, ground or cricket rule.' });
   });
 
   app.get('/api/cricket', (_req, res) => res.json(cricket.overview()));
@@ -377,9 +386,7 @@ export async function createMatchServer({
   matches.get('/head', (_req, res) => res.json({ seq: latest?.seq ?? 0 }));
   matches.get('/overs', (_req, res) => {
     const game = latest?.score.game ?? 0;
-    const deliveries = game ? sql('SELECT * FROM balls WHERE match_id = ? AND innings BETWEEN ? AND ? ORDER BY seq')
-      .all(matchId, 2 * game - 1, 2 * game).map(row => demoOverBall(readBall(row))) : [];
-    res.json({ game, deliveries });
+    res.json({ game, deliveries: readGameDeliveries(game) });
   });
   matches.get('/balls', (req, res) => {
     const head = latest?.seq ?? 0;
@@ -484,11 +491,22 @@ export async function createMatchServer({
     if (limit(req, res, askLimit)) return;
     const question = inputText(req.body?.question, 300);
     if (!question) return fail(res, 400, 'Enter a question of 1–300 characters.');
-    const record = await records.answer(question, req.body?.checkSource === true);
-    if (record) return res.json(record);
-    const worldAnswer = reference.answer(question);
-    if (worldAnswer) return res.json({ answer: worldAnswer });
+    const referenceAnswer = await answerReference(question, req.body?.checkSource === true);
+    if (referenceAnswer) return res.json(referenceAnswer);
+    const fixture = answerFixture(question, international.overview);
+    if (fixture) return res.json(fixture);
+    const over = requestedOver(question);
+    if (over && !/\b(?:will|would|predict|prediction|odds)\b/i.test(question)) {
+      const innings = demoOvers(readGameDeliveries(latest?.score.game)).map(row => ({
+        ...row, team: teams.find(team => team.code === row.team)?.name ?? row.team,
+      }));
+      return res.json({ answer: answerOvers(question, innings, over) });
+    }
     const classified = await groundedIntent(ai, question);
+    if (classified === 'unsupported') {
+      const topic = await knowledge.answer(question);
+      if (topic) return res.json(topic);
+    }
     const ball = latest;
     const scores = ball ? [ball.score, ball.score.firstInnings].filter(Boolean) : [];
     res.json({ answer: answerFromFacts(classified, ball, topScorers(scores)) });

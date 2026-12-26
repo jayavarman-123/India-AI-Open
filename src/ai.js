@@ -101,7 +101,7 @@ export function localIntent(question) {
   if (/^(?:what(?:'s| is) (?:the )?)?(?:current )?run rate$/.test(q)) return 'run_rate';
   if (/^(?:chase|target|what(?:'s| is) the target|how many runs (?:do (?:australia|they) need(?: to win)?|are needed))$/.test(q)) return 'chase';
   if (/^(?:result|who won(?: the match)?)$/.test(q)) return 'result';
-  if (/^(?:last ball|what happened (?:on|off) the last ball)$/.test(q)) return 'last_ball';
+  if (/^(?:last ball|what happened (?:on|off) the last ball|who bowled the last (?:ball|delivery))$/.test(q)) return 'last_ball';
   return 'unsupported';
 }
 
@@ -141,7 +141,8 @@ export function answerFromFacts(intent, ball, top) {
       ? 'The chase target will be set at the end of India’s innings.'
       : score.result ?? 'Australia need ' + (score.target - score.runs) + ' more runs to reach ' + score.target + '.';
     case 'result': return score.result ?? 'This match is still in progress.';
-    case 'last_ball': return 'The latest delivery is ' + ball.over + '.' + ball.ball + ' (' + ball.outcome + ') to ' + ball.batter + '.';
+    case 'last_ball': return 'The latest delivery is ' + ball.over + '.' + ball.ball + ' (' + ball.outcome + ') to ' +
+      ball.batter + (ball.bowler ? ', bowled by ' + ball.bowler : '') + '.';
     default: return refusal;
   }
 }

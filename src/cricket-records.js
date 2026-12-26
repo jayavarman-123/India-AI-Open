@@ -163,7 +163,8 @@ function describe(group, row) {
 
 export function answerRecord(catalog, question, present = ({ result }) => result) {
   const query = question.toLowerCase().replace(/[’']/g, '').replace(/[‐‑–—]/g, '-');
-  if (/\b(?:this match|this innings|last over|today|forecast|predict|probability)\b/.test(query)) return null;
+  if (/\b(?:this match|this innings|last over|today|forecast|predict|probability|will|would)\b/.test(query)) return null;
+  if (!/\b(?:records?|most|highest|biggest|fastest|best|lowest|top|leading|how many|how much|of)\b/.test(query)) return null;
   const requested = Object.entries({ test: /\btests?\b/, odi: /\b(?:w?odis?|one[ -]day)\b/, t20i: /\b(?:w?t20i?s?|twenty20)\b/ })
     .filter(([, pattern]) => pattern.test(query)).map(([format]) => format);
   if (!requested.length) return null;

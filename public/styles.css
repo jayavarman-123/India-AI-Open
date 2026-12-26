@@ -208,6 +208,9 @@ input::placeholder { color: #929fb6; }
 .record-source-actions:not(:has(:not([hidden]))) { display: none; }
 .record-source-status { color: var(--muted); font-size: .83rem; }
 .ask-dialog-content p { color: #ede7ff; font-size: clamp(1.15rem, 4vw, 1.65rem); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.ask-dialog-content .ask-answer-detail { font-size: 1rem; font-weight: 500; line-height: 1.65; white-space: pre-line; }
+.ask-citations:not([hidden]) { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: baseline; font-size: .85rem; }
+.ask-citations a { color: #d8cbff; text-decoration: underline; text-underline-offset: .18em; }
 .chat-log { overflow: auto; max-height: 180px; scrollbar-color: #46516b transparent; padding-inline: 1px; margin-bottom: 8px; }
 .chat-item { padding-block: 6px; border-top: 1px solid var(--border); font-size: .8rem; overflow-wrap: anywhere; }
 .chat-item strong { color: #bdd4ff; margin-right: 6px; }

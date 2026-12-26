@@ -233,7 +233,7 @@ function sourceAnchor(source, caption = source.name) {
 }
 
 function updateAskContext(teams) {
-  $('ask-context').textContent = teams ? 'Selected match · ' + teams.join(' vs ') : 'ICC rankings or a match you select';
+  $('ask-context').textContent = teams ? 'Selected match · ' + teams.join(' vs ') : 'Match stats, rankings, rules and cricket history';
   for (const chip of document.querySelectorAll('[data-match-question]')) chip.hidden = !teams;
 }
 

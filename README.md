@@ -43,7 +43,7 @@ The public feed can be read without an account. API clients send `Authorization:
 | GET | `/api/matches/:id/leaderboard` | | `{leaderboard}` |
 | POST | `/api/matches/:id/chat` | `{text}` | `{message}` or HTTP 422 for abuse |
 | POST | `/api/matches/:id/ask` | `{question}` | `{answer}` |
-| POST | `/api/international/ask`, `/api/international/:id/ask` | `{question}` | `{answer}` for an ICC ranking or a selected real match |
+| POST | `/api/international/ask`, `/api/international/:id/ask` | `{question}` | `{answer}` and optional source links for a match, ranking, record or cricket topic |
 | POST | `/api/matches/:id/simulate` | Admin bearer token | `{ball}` after recording and broadcasting the delivery |
 
 The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 10 points, an adjacent bucket earns 3, and the remaining bucket earns 0. The first delivery of the predicted over closes the window, including a wide or no-ball. If an innings concludes before a predicted over begins, the pick is marked void.
@@ -58,7 +58,7 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | Google and Facebook sign-in | Enable with your own provider credentials. Facebook registrations also require email OTP. |
 | International matches | Dynamic international fixtures, published results, innings totals and archived batting and bowling scorecards. |
 | National teams and world rankings | Published India and Australia squad lists, confirmed XIs, benches, coaches, 20 automatically refreshed ICC ranking tables and international records. |
-| Ask the Match | Opens an answer dialog on the homepage and demo. Uses the latest cached ICC tables and the selected match’s published facts. |
+| Ask the Match | Answers match, fixture, record and ranking questions from stored data. Explains rules and retrieves cited public cricket articles for player, tournament, venue and history questions. |
 | Next-over predictions, over settlement, and live leaderboard | Implemented |
 | Live chat and a rolling limit of five submissions per fan per 10 seconds | Implemented. A match-wide limit caps fan-out bursts at 24 approved messages per 10 seconds. |
 | AI-assisted chat moderation, grounded Ask, delivery commentary, and three-highlight innings summaries | Enable with `AI_API_KEY` and `AI_MODEL`. Local rules and templates cover supported cases without a provider. |
@@ -120,6 +120,12 @@ Select **India** or **Australia** on the live scoreboard for the team profile. T
 Open `/rankings` for teams, batting, bowling and all-rounders. The app shows the top five from 20 published ICC tables, covering men's Test, ODI and T20I rankings and women's ODI and T20I rankings. Each table links to its source and displays the ranking date or the fallback snapshot date. Ask uses the same tables for questions such as “Who is the No. 1 women’s ODI all-rounder?” Questions without a division use the men's tables. [ICC ranking tables](https://www.icc-cricket.com/rankings).
 
 The server checks the ICC's public ranking feed in the background every six hours, and retries after an hour when a refresh is incomplete. Ranking reads use the last validated SQLite data or the bundled snapshot. Use `CRICKET_RANKINGS_REFRESH=false` to disable refresh or set `CRICKET_RANKINGS_PATH` to pin a complete, validated edition using [the bundled schema](src/reference/rankings.json).
+
+## Ask the Match
+
+Try “How does DLS work?”, “Who won the 2011 Cricket World Cup?”, “Where is Eden Gardens?”, “Top 3 women’s ODI bowlers”, or “When does India play next?”. On a match with a detailed scorecard, try “Who bowled the first over?” or ask how many runs a named player scored. The scorecard can only answer from deliveries it has received.
+
+Common rules have links to the ICC or MCC. For a general topic, the server sends the detected topic to the public Wikipedia API and displays a cited excerpt if it finds a matching cricket article. Links show the article and its license. Exact match and ranking figures come from the structured data. Set `CRICKET_KNOWLEDGE_LOOKUP=false` to disable external topic lookup while keeping stored answers and rule explanations available.
 
 ## Wicket alerts and voice input
 

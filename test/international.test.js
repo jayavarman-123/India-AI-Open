@@ -168,11 +168,17 @@ test('asynchronous feed publishes real matches, preserves the demo API, and expo
   });
   for (const [path, question, expected] of [
     ['', 'Who is the top scorer?', /Select an international match/],
+    ['', 'When does India play next?', /2026-12-27.*Sri Lanka vs India/],
+    ['', 'Show recent results', /India won by 30 runs/],
     ['/' + recent.id, 'Who won?', /India won by 30 runs/],
     ['/' + recent.id, 'What was the score?', /India 191\/8 .*Sri Lanka 161\/7/],
     ['/' + recent.id, 'Who was player of the match?', /^Ishan Kishan$/],
     ['/' + recent.id, 'Who scored the most runs in this match?', /does not include/],
     ['/' + archived.id, 'Who is the top scorer?', /^AB Batter — 4 runs/],
+    ['/' + archived.id, 'How many runs did AB Batter score?', /AB Batter scored 4 runs off 1 ball/],
+    ['/' + archived.id, 'Who bowled the first over?', /Bowled by EF Bowler/],
+    ['/' + archived.id, 'Show playing XI', /NZ Player 1/],
+    ['/' + archived.id, 'How does DLS work?', /Duckworth–Lewis–Stern/],
   ]) {
     const answer = await ask(path, question);
     assert.equal(answer.status, 200);

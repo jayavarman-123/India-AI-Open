@@ -93,7 +93,8 @@ export function matchSquads(match) {
 function leaderAnswer(snapshot, question) {
   const query = question.toLowerCase().replace(/[’']/g, '').replace(/[‐‑–—]/g, '-');
   const first = /\b(?:number\s*(?:one|1)|no\.?\s*1|top|best|ranked\s*(?:first|1st)|1st[ -]ranked)\b|#\s*1\b/.test(query);
-  if (!first || /\btop\s+(?!1\b)\d+\b/.test(query) || /\b(?:will|would|predict|odds)\b/.test(query)) return null;
+  if ((!first && !/\brankings?\b/.test(query)) ||
+      /\b(?:will|would|predict|odds|most|career|fastest|since|all[ -]time|in \d{4})\b/.test(query)) return null;
   const requestedFormats = Object.entries({
     t20i: /\b(?:t20i?s?|twenty20)\b/, odi: /\b(?:odis?|one[ -]day)\b/, test: /\btests?\b/,
   }).filter(([, pattern]) => pattern.test(query)).map(([format]) => format);
@@ -102,20 +103,46 @@ function leaderAnswer(snapshot, question) {
     batting: /\b(?:batters?|batting|batsm[ae]n|batswom[ae]n|batspeople)\b/, team: /\bteams?\b/,
   }).filter(([, pattern]) => pattern.test(query)).map(([category]) => category);
   if (!requestedFormats.length || !requestedCategories.length) return null;
-  if (requestedFormats.length !== 1 || requestedCategories.length !== 1) return 'Ask for one format and one ranking category at a time.';
+  if (requestedFormats.length !== 1 || requestedCategories.length !== 1) return null;
   const [format] = requestedFormats;
   const [category] = requestedCategories;
   const division = /\b(?:womens?|female)\b/.test(query) ? 'womens' : 'mens';
   const gender = division === 'mens' ? 'men’s' : 'women’s';
   const group = snapshot.groups.find(item => item.format === format && item.division === division && item.category === category);
-  if (!group) return 'There is no ' + gender + ' ' + formatLabels[format] + ' table in the ICC rankings.';
+  if (!group) return { answer: 'There is no ' + gender + ' ' + formatLabels[format] + ' table in the ICC rankings.' };
+  const citations = [{ name: 'ICC rankings', url: group.source }];
+  if (!first) {
+    const clean = ' ' + query.replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ';
+    const named = group.rows.find(row => clean.includes(' ' + row.name.toLowerCase() + ' ') ||
+      clean.includes(' ' + row.name.toLowerCase() + 's '));
+    if (named) return {
+      answer: named.name + ' is No. ' + named.rank + ' in the ICC ' + gender + ' ' + formatLabels[format] +
+        ' ' + categoryLabels[category] + ' rankings with a rating of ' + named.rating +
+        (group.publishedAt ? '.' : ' (' + snapshot.capturedAt + ' snapshot).'),
+      citations,
+    };
+    if (/\b(?:what is|what was)\b/.test(query) && /[’']s\b/.test(question)) {
+      return { answer: 'I couldn’t find that name in the available ICC ranking entries.', citations };
+    }
+  }
+  const count = Number(query.match(/\btop\s+(\d+)\b/)?.[1] ?? (first ? 1 : 5));
+  if (count < 1 || count > 10) return { answer: 'I can show up to 10 ICC ranking entries here.', citations };
+  if (count > 1) {
+    const label = gender + ' ' + formatLabels[format] + ' ' + categoryLabels[category] + ' rankings';
+    const rows = group.rows.filter(row => row.rank <= count);
+    return {
+      answer: 'ICC ' + label + (group.publishedAt ? '' : ' (' + snapshot.capturedAt + ' snapshot)') + '\n\n' +
+        rows.map(row => row.rank + '. ' + row.name + ' · ' + row.rating + ' rating').join('\n'),
+      citations,
+    };
+  }
   const leaders = group.rows.filter(row => row.rank === 1);
   const names = leaders.map(row => row.name).join(' and ');
   const ranking = gender + ' ' + formatLabels[format] + ' ' + categoryLabels[category];
   const answer = leaders.length === 1
     ? names + ' is the ICC No. 1 ' + ranking
     : names + ' share No. 1 in the ICC ' + ranking + ' rankings';
-  return answer + (group.publishedAt ? '.' : ' (' + snapshot.capturedAt + ' snapshot).');
+  return { answer: answer + (group.publishedAt ? '.' : ' (' + snapshot.capturedAt + ' snapshot).'), citations };
 }
 
 export function createCricketReference(path, store, config) {
@@ -138,7 +165,10 @@ export function createCricketReference(path, store, config) {
   return {
     stop,
     get overview() { return { ...snapshot, records: worldRecords }; },
-    answer: question => leaderAnswer(snapshot, question),
+    answer: (question, withSources = false) => {
+      const result = leaderAnswer(snapshot, question);
+      return withSources ? result : result?.answer ?? null;
+    },
     team(code) {
       if (typeof code !== 'string' || !/^[a-z]{3}$/i.test(code)) return null;
       const normalized = code.toUpperCase();

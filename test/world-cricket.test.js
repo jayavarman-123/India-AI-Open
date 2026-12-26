@@ -110,6 +110,59 @@ test('reference pages and number-one answers share the verified snapshot', async
   }
 });
 
+test('Ask retrieves cited cricket topics and keeps rankings and match facts on their own sources', async t => {
+  let requests = 0;
+  const app = await createMatchServer({
+    autoSimulate: false,
+    knowledge: {
+      enabled: true,
+      async fetcher(url) {
+        requests++;
+        assert.equal(url.hostname, 'en.wikipedia.org');
+        assert.equal(url.pathname, '/w/api.php');
+        if (url.searchParams.get('gsrsearch').includes('Don Bradman')) {
+          return Response.json({ query: { pages: [
+            { title: 'Don Bradman', description: 'Australian cricketer', extract: 'Don Bradman was an Australian cricketer. His Test batting average was 99.94.' },
+            { title: 'Donald Bradman (politician)', description: 'Politician', extract: 'Donald Bradman was a politician.' },
+          ] } });
+        }
+        return Response.json({ query: { pages: [
+          { title: 'Albert Einstein', description: 'Physicist', extract: 'Albert Einstein was a theoretical physicist.' },
+        ] } });
+      },
+    },
+  });
+  t.after(() => app.stop());
+  app.server.listen(0, '127.0.0.1');
+  await once(app.server, 'listening');
+  const base = 'http://127.0.0.1:' + app.server.address().port;
+  const ask = async (question, route = '/api/international/ask') => {
+    const response = await fetch(base + route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const biography = await ask('Who was Don Bradman?');
+  assert.match(biography.answer, /99\.94/);
+  assert.equal(biography.excerpt, true);
+  assert.equal(biography.citations[0].url, 'https://en.wikipedia.org/wiki/Don_Bradman');
+  assert.deepEqual(await ask('Who was Don Bradman?', '/api/matches/demo/ask'), biography);
+  assert.equal(requests, 1);
+  const rule = await ask('How does DLS work?');
+  assert.match(rule.answer, /overs left and wickets remaining/);
+  assert.match(rule.citations[0].url, /icc-cricket\.com/);
+  const rankings = await ask('Top 3 women’s ODI bowlers');
+  assert.match(rankings.answer, /1\..+rating\n2\..+rating\n3\..+rating/);
+  assert.equal(rankings.citations[0].name, 'ICC rankings');
+  const delivery = app.simulate();
+  assert.ok((await ask('Who bowled the first over?', '/api/matches/demo/ask')).answer.includes(delivery.bowler));
+  assert.ok((await ask('Who bowled the last ball?', '/api/matches/demo/ask')).answer.includes(delivery.bowler));
+  assert.equal(requests, 1);
+  assert.match((await ask('Who is Albert Einstein?')).answer, /don’t have enough cricket data/);
+  assert.equal(requests, 2);
+});
+
 test('Ask checks approved ICC sources on demand and reports disagreements', async t => {
   let fetches = 0;
   const app = await createMatchServer({
