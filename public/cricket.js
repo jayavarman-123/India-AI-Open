@@ -224,14 +224,6 @@ function facts(match) {
   return list;
 }
 
-function sourceAnchor(source, caption = source.name) {
-  const url = URL.parse(source.url);
-  if (url?.protocol !== 'https:') return null;
-  const link = element('a', caption);
-  link.href = url.href;
-  return link;
-}
-
 function updateAskContext(teams) {
   $('ask-context').textContent = teams ? 'Selected match · ' + teams.join(' vs ') : 'Match stats, rankings, rules and cricket history';
   for (const chip of document.querySelectorAll('[data-match-question]')) chip.hidden = !teams;
@@ -258,20 +250,10 @@ function renderDetail(announce) {
   } else {
     body.push(element('p', 'Scores will appear when supplied by the match sources.', 'card-meta'));
   }
-  const sources = [];
-  for (const source of detail.sources) {
-    const anchor = sourceAnchor(source);
-    if (anchor) sources.push(anchor);
-  }
-  if (detail.scorecardUrl) {
-    const official = sourceAnchor({ url: detail.scorecardUrl }, 'Match source scorecard ↗');
-    if (official) sources.push(official);
-  }
   $('detail-body').replaceChildren(...body);
   $('detail-squads').replaceChildren(detail.squads?.length ? squadView(detail.squads)
     : element('p', 'Squad data is unavailable for this match.', 'empty'));
   showOvers($('detail-overs'), detail.scorecard, detail.id);
-  $('detail-sources').replaceChildren(...sources);
   if (announce) $('detail-title').focus();
 }
 

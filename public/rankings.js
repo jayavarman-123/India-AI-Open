@@ -134,7 +134,6 @@ function render() {
   $('ranking-edition').textContent = data.publisher + (group.publishedAt
     ? ' · ranking dated ' + dateLabel(group.publishedAt)
     : ' · snapshot captured ' + dateLabel(data.capturedAt));
-  $('ranking-source').href = group.source;
   const url = new URL(location.href);
   for (const [key, value] of Object.entries(selection)) url.searchParams.set(key, value);
   history.replaceState(null, '', url);
