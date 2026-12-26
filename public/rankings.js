@@ -1,7 +1,6 @@
-import { $, categoryNames, dateLabel, element, formatNames, getReference, option, sourceLink } from './reference-ui.js';
+import { $, categoryNames, dateLabel, element, formatNames, getReference, option } from './reference-ui.js';
 
 const divisionLabels = { mens: 'Men’s', womens: 'Women’s' };
-const teamLinks = { India: 'IND', Australia: 'AUS' };
 const selection = {
   division: 'mens', format: 'test', category: 'team',
 };
@@ -62,14 +61,7 @@ function renderRows() {
   }
   $('ranking-rows').replaceChildren(...rows.map(row => {
     const tr = element('tr', undefined, row.rank === 1 ? 'leader-row' : undefined);
-    const name = element('td');
-    const teamCode = Object.hasOwn(teamLinks, row.name) ? teamLinks[row.name] : null;
-    if (isTeam && group.division === 'mens' && teamCode) {
-      name.append(sourceLink('/teams/' + teamCode + '?format=' + group.format, row.name));
-    } else {
-      name.textContent = row.name;
-    }
-    tr.append(element('td', row.rank), name);
+    tr.append(element('td', row.rank), element('td', row.name));
     if (!isTeam) tr.append(element('td', row.team));
     tr.append(element('td', row.rating));
     return tr;
