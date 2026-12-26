@@ -18,7 +18,7 @@
       <a class="button button-quiet" href="/cricket">Cricket hub</a>
     </div>
   </header>
-  <main class="frame world-page">
+  <main class="frame world-page rankings-page">
     <div class="reference-hero">
       <p class="reference-kicker">INTERNATIONAL CRICKET</p>
       <h1>World rankings</h1>
@@ -47,7 +47,7 @@
           <label class="sr-only" for="ranking-search">Search teams and players</label>
           <input type="search" id="ranking-search" placeholder="Search this table…" maxlength="60">
         </div>
-        <div class="ranking-table-scroll" role="region" aria-labelledby="rank-title" tabindex="0">
+        <div class="ranking-table-scroll" id="ranking-table" role="region" aria-labelledby="rank-title" tabindex="0">
           <table class="reference-table">
             <thead><tr><th scope="col">Rank</th><th scope="col" id="ranking-name-column">Team</th><th scope="col" id="ranking-team-column" hidden>Team</th><th scope="col">Rating</th></tr></thead>
             <tbody id="ranking-rows"></tbody>

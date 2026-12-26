@@ -36,7 +36,7 @@ function renderLeaders() {
     button.addEventListener('click', () => {
       selection.format = group.format;
       render();
-      $('format-leaders').querySelector('[data-format="' + group.format + '"]').focus();
+      $('format-leaders').querySelector('[data-format="' + group.format + '"]').focus({ preventScroll: true });
     });
     return button;
   }));
@@ -49,6 +49,7 @@ function renderRows() {
   const rows = group.rows.filter(row => (row.name + ' ' + row.team).toLocaleLowerCase().includes(query));
   $('ranking-name-column').textContent = isTeam ? 'Team' : 'Player';
   $('ranking-team-column').hidden = isTeam;
+  $('ranking-table').scrollTop = 0;
   $('visible-count').textContent = query
     ? rows.length + ' of ' + group.rows.length + ' shown' : group.rows.length + ' ranked entries';
   if (!rows.length) {
@@ -95,6 +96,7 @@ function renderRecords() {
     row.append(element('td', record.rank), player, element('td', record.value));
     return row;
   }));
+  $('record-table').scrollTop = 0;
 }
 
 async function loadRecords() {

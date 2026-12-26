@@ -47,6 +47,23 @@ button.leader-card:hover { border-color: var(--mint); }
 .reference-table tr.leader-row { background: #172b2d; }
 .reference-table tr.leader-row td:first-child { color: #a1f3c2; font-weight: 800; }
 .reference-table td.empty-table { text-align: left; width: auto; white-space: normal; }
+.rankings-page .ranking-table-scroll {
+  block-size: clamp(14rem, 35svh, 17rem);
+  scrollbar-gutter: stable;
+}
+.rankings-page .reference-table { table-layout: fixed; }
+.rankings-page .reference-table th,
+.rankings-page .reference-table td { overflow-wrap: anywhere; }
+.rankings-page .reference-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--card);
+}
+.rankings-page .reference-table thead th:first-child { width: 3.1rem; }
+.rankings-page .reference-table thead th:last-child { width: clamp(3.75rem, 17vw, 6rem); }
+.rankings-page #ranking-team-column { width: clamp(4rem, 28%, 12rem); }
+.rankings-page #record-table thead th:last-child { width: clamp(4.5rem, 30%, 9rem); }
+.rankings-page #record-table td:last-child { white-space: normal; }
 .squad-panel { padding: 0 11px 11px; }
 .squad-panel > .panel-heading, .squad-panel > .panel-heading:only-of-type { padding-inline: 0; }
 .squad-filter select { min-width: 91px; }
