@@ -9,6 +9,9 @@ const credentials = prefix => env[prefix + '_EMAIL'] || env[prefix + '_PASSWORD'
 if (Boolean(env.AI_API_KEY) !== Boolean(env.AI_MODEL)) {
   throw new Error('Set both AI_API_KEY and AI_MODEL to enable AI services.');
 }
+if (Boolean(env.ASK_AI_API_KEY) !== Boolean(env.ASK_AI_MODEL)) {
+  throw new Error('Set both ASK_AI_API_KEY and ASK_AI_MODEL to enable the separate Ask model.');
+}
 const relay = env.REDIS_URL ? createRedisPublisher({ url: env.REDIS_URL, channel: env.REDIS_CHANNEL }) : undefined;
 const email = mailConfig(env);
 const publicOrigin = env.PUBLIC_ORIGIN || env.RENDER_EXTERNAL_URL;
@@ -37,6 +40,10 @@ const config = {
     structuredCommentary: env.AI_STRUCTURED_COMMENTARY === 'true',
     baseUrl: env.AI_BASE_URL || 'https://api.groq.com/openai/v1',
   },
+  askAI: env.ASK_AI_API_KEY ? {
+    key: env.ASK_AI_API_KEY, model: env.ASK_AI_MODEL,
+    baseUrl: env.ASK_AI_BASE_URL || 'https://api.groq.com/openai/v1',
+  } : undefined,
 };
 
 const port = Number(env.PORT || 3000);

@@ -174,12 +174,12 @@ export function answerRecord(catalog, question, present = ({ result }) => result
   const division = /\b(?:women(?:s)?|female|wodi|wt20i)\b/.test(query) ? 'womens' : 'mens';
   const format = requested[0];
   const title = divisions[division] + ' ' + formats[format];
-  if (/\b(?:ipl|world cup|versus|against|between|since|calendar year|in \d{4}|(?:per|this) season|on debut)\b/.test(query)) {
-    return { answer: 'I have career and all-time records for ' + title + '. I don’t have this tournament, opponent, or date split.' };
+  if (/\b(?:ipl|world cups?|versus|against|between|since|calendar year|in \d{4}|(?:per|this) (?:season|year)|on debut)\b/.test(query)) {
+    return { answer: 'I have career and all-time records for ' + title + '. I don’t have this tournament, opponent, or date split.', needsLookup: true };
   }
   const scope = catalog.find(item => item.division === division && item.format === format);
   const group = scope?.groups.find(item => item.metric === metric);
-  if (!group) return { answer: 'I don’t have a verified ' + title + ' table for that record yet.' };
+  if (!group) return { answer: 'I don’t have a verified ' + title + ' table for that record yet.', needsLookup: true };
   const requestedCount = Number(query.match(/\btop\s+(\d+)\b/)?.[1]);
   const playerQuestion = /\bhow many\b/.test(query);
   const clean = ' ' + identity(query) + ' ';
@@ -192,7 +192,7 @@ export function answerRecord(catalog, question, present = ({ result }) => result
       names.filter(other => other.split(' ').at(-1) === surname).length === 1;
   });
   if (playerQuestion && !matches.length) {
-    return { answer: 'I couldn’t find that player in the published ' + title + ' table. Try their full name or ask for the record holder.', source: group.source };
+    return { answer: 'I couldn’t find that player in the published ' + title + ' table. Try their full name or ask for the record holder.', source: group.source, needsLookup: true };
   }
   const teams = [...new Set(group.rows.map(row => row.team).filter(Boolean))]
     .filter(team => clean.includes(' ' + identity(team) + ' '));

@@ -117,7 +117,7 @@ The server checks the ICC's public ranking feed in the background every six hour
 
 Try “How does DLS work?”, “Who won the 2011 Cricket World Cup?”, “Where is Eden Gardens?”, “Top 3 women’s ODI bowlers”, or “When does India play next?”. On a match with a detailed scorecard, try “Who bowled the first over?” or ask how many runs a named player scored. The scorecard can only answer from deliveries it has received.
 
-The server explains common rules and uses structured data for exact match and ranking figures. For a general topic, it sends the detected topic to the public Wikipedia API and displays an excerpt if it finds a matching cricket article. The collapsed **Article credits** disclosure contains the article and license for quoted text. Set `CRICKET_KNOWLEDGE_LOOKUP=false` to disable external topic lookup while keeping stored answers and rule explanations available.
+The server explains common rules and uses structured data for exact match and ranking figures. For broader questions it can retrieve player career tables, IPL records, World Cup titles and passages from relevant public cricket articles. Try “What is Virat Kohli’s ODI batting average?”, “Who took the most wickets in a single IPL season?”, or “When did Sachin Tendulkar retire?”. The collapsed **Article credits** disclosure contains the article and license. Set `CRICKET_KNOWLEDGE_LOOKUP=false` to disable this lookup while keeping stored answers and rule explanations available.
 
 ## Wicket alerts and voice input
 
@@ -136,6 +136,8 @@ The optional `/api/voice` endpoint for API clients uses an OpenAI-compatible tra
 ## AI usage log
 
 The server accepts an OpenAI-compatible chat-completions provider. Set `AI_BASE_URL` to the provider's API root and `AI_MODEL` to a chat model available on your account. The default API root is Groq. Requests have a 2.2-second timeout and share a maximum of eight in-flight model calls. Provider credentials stay on the server.
+
+Set `ASK_AI_API_KEY`, `ASK_AI_MODEL` and, when needed, `ASK_AI_BASE_URL` to enable a separate model for Ask. This keeps its budget independent of commentary and moderation. The model selects relevant passage IDs from retrieved cricket articles. The server renders the selected source text and discards invalid model output. Structured figures come directly from the tables. [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai).
 
 Set `AI_STRUCTURED_COMMENTARY=true` if the selected model and endpoint support strict JSON schema responses. A local llama.cpp endpoint can serve the same interface on loopback. The server checks the output against the current delivery facts in either mode.
 

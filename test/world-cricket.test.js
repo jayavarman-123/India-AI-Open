@@ -163,6 +163,52 @@ test('Ask retrieves cited cricket topics and keeps rankings and match facts on t
   assert.equal(requests, 2);
 });
 
+test('Ask retrieves deeper cricket facts and limits the separate AI to verified passages', async t => {
+  const tables = {
+    'List_of_Indian_Premier_League_records_and_statistics': '<h3>Most wickets in a season</h3><table><tbody><tr><th>Wickets</th><th>Player</th><th>Season</th></tr><tr><td>32</td><td>Listed Bowler</td><td>2021</td></tr></tbody></table>',
+    "ICC_Men's_T20_World_Cup": '<h2>Final results</h2><table><tbody><tr><th>Year</th><th colspan="2">Winners</th><th>Runners-up</th></tr><tr><td>2007</td><td>India</td><td>157/5</td><td>Pakistan</td></tr><tr><td>2024</td><td>India (2)</td><td>176/7</td><td>South Africa</td></tr><tr><td>2026</td><td>India (3)</td><td>255/5</td><td>New Zealand</td></tr></tbody></table>',
+    Example_Batter: '<table><tbody><tr><th>Competition</th><th>Test</th><th>ODI</th></tr><tr><th>Batting average</th><td>45.00</td><td>58.74</td></tr></tbody></table>',
+  };
+  let modelCalls = 0;
+  const app = await createMatchServer({
+    autoSimulate: false,
+    askAI: { key: 'fixture-key', model: 'fixture-model', baseUrl: 'https://ask.invalid/v1',
+      async fetcher(_url, init) {
+        modelCalls++;
+        const payload = JSON.parse(init.body);
+        const evidence = JSON.parse(payload.messages[1].content);
+        assert.equal(evidence.passages.length, 2);
+        const content = modelCalls === 1 ? '2' : 'The answer is 9999.';
+        return Response.json({ choices: [{ message: { content } }] });
+      },
+    },
+    knowledge: { enabled: true, async fetcher(url) {
+      if (url.pathname === '/w/api.php') return Response.json({ query: { pages: [] } });
+      const title = decodeURIComponent(url.pathname.split('/').at(-2));
+      const html = tables[title] ?? '<p>The player retired from all forms of cricket in November 2013.</p><p>He retired from international cricket after his final match on 16 November 2013.</p>';
+      return new Response(html);
+    } },
+  });
+  t.after(() => app.stop());
+  app.server.listen(0, '127.0.0.1');
+  await once(app.server, 'listening');
+  const base = 'http://127.0.0.1:' + app.server.address().port;
+  async function ask(question, route = '/api/international/ask') {
+    const response = await fetch(base + route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+    });
+    assert.equal(response.status, 200);
+    return (await response.json()).answer;
+  }
+  assert.match(await ask('Who took the most wickets in a single IPL season?'), /Listed Bowler — 32 wickets/);
+  assert.match(await ask('How many T20 World Cups has India won?'), /3 ICC Men's T20 World Cup titles \(2007, 2024, 2026\)/);
+  assert.match(await ask('What is Example Batter’s ODI batting average?'), /58\.74/);
+  assert.equal(modelCalls, 0);
+  assert.match(await ask('When did Example Player retire?'), /16 November 2013/);
+  assert.equal(await ask('When did Second Player retire?', '/api/matches/demo/ask'), 'The player retired from all forms of cricket in November 2013.');
+  assert.equal(modelCalls, 2);
+});
+
 test('Ask checks approved ICC sources on demand and reports disagreements', async t => {
   let fetches = 0;
   const app = await createMatchServer({

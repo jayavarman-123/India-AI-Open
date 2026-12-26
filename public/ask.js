@@ -67,7 +67,7 @@ export function setupAsk(endpoint) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(17_000)]),
       });
       const data = await response.json();
       if (controller.signal.aborted || !dialog.open) return;

@@ -15,6 +15,7 @@ import { createCricketReference, demoSquads, matchSquads } from './cricket-refer
 import { createInternationalFeed } from './international-feed.js';
 import { answerInternationalMatch, answerFixture, answerOvers, requestedOver } from './international-ask.js';
 import { createCricketKnowledge } from './cricket-knowledge.js';
+import { createCricketResearch } from './cricket-research.js';
 import { createCricketHub } from './cricket-hub.js';
 import { openStore } from './store.js';
 import { createVoice, voiceLimit } from './voice.js';
@@ -34,12 +35,13 @@ const inputText = (value, max) => {
 
 export async function createMatchServer({
   databasePath = ':memory:', intervalMs = 2600, autoSimulate = true, random = Math.random,
-  admin, fan, ai: aiConfig = {}, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath, rankings, international: internationalConfig, voice: voiceConfig, records: recordConfig, knowledge: knowledgeConfig,
+  admin, fan, ai: aiConfig = {}, askAI: askAIConfig, publicOrigin, trustProxy = false, relay, push: pushConfig, email: emailConfig, social: socialConfig, worldRankingsPath, rankings, international: internationalConfig, voice: voiceConfig, records: recordConfig, knowledge: knowledgeConfig,
 } = {}) {
   const store = openStore(databasePath);
   const { db, sql, transaction, readBall } = store;
   const auth = createAuth(store);
   const ai = createAI({ baseUrl: 'https://api.groq.com/openai/v1', ...aiConfig });
+  const askAI = askAIConfig ? createAI({ baseUrl: 'https://api.groq.com/openai/v1', ...askAIConfig }) : ai;
   const commentary = createCommentary(store, ai);
   const voice = createVoice(voiceConfig);
 
@@ -71,6 +73,7 @@ export async function createMatchServer({
   const reference = createCricketReference(worldRankingsPath, store, rankings);
   const records = createRecordCatalog(store, recordConfig);
   const knowledge = createCricketKnowledge(knowledgeConfig);
+  const research = createCricketResearch({ ...knowledgeConfig, ai: askAI });
   let lastTick = Date.now();
   let stopping = false;
   const codeLimit = rateLimit(25, 60_000);
@@ -376,8 +379,13 @@ export async function createMatchServer({
     res.json({ ...match, squads: matchSquads(match) });
   });
   const answerReference = async (question, checkSource) => {
-    return await records.answer(question, checkSource) ?? reference.answer(question, true);
+    const record = await records.answer(question, checkSource);
+    if (!record) return reference.answer(question, true);
+    const { needsLookup, ...answer } = record;
+    if (needsLookup && !checkSource) return await research.answer(question) ?? answer;
+    return answer;
   };
+  const answerKnowledge = async question => await knowledge.answer(question) ?? await research.answer(question);
   app.post(['/api/international/ask', '/api/international/:id/ask'], async (req, res) => {
     if (limit(req, res, askLimit)) return;
     const question = inputText(req.body?.question, 300);
@@ -391,7 +399,7 @@ export async function createMatchServer({
     if (fixture) return res.json(fixture);
     const matchAnswer = match && answerInternationalMatch(question, match, matchSquads(match));
     if (matchAnswer) return res.json({ answer: matchAnswer });
-    const topic = await knowledge.answer(question);
+    const topic = await answerKnowledge(question);
     res.json(topic ?? { answer: 'I don’t have enough cricket data to answer that. Select an international match for match statistics, or ask about a ranking, record, player, tournament, ground or cricket rule.' });
   });
 
@@ -531,9 +539,9 @@ export async function createMatchServer({
       }));
       return res.json({ answer: answerOvers(question, innings, over) });
     }
-    const classified = await groundedIntent(ai, question);
+    const classified = await groundedIntent(askAI, question);
     if (classified === 'unsupported') {
-      const topic = await knowledge.answer(question);
+      const topic = await answerKnowledge(question);
       if (topic) return res.json(topic);
     }
     const ball = latest;
