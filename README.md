@@ -109,9 +109,9 @@ Select a match and choose **Ask about this match** to ask for the result, inning
 
 ## National squads and world rankings
 
-**World records** on `/rankings` has its own competition, format, and metric selectors. The bundled edition includes 567 published record entries across men’s and women’s Tests, ODIs, and T20Is. Ask supports questions such as “Most ODI hundreds?”, “Top 3 Test wicket-takers”, and “How many ODI hundreds has Kohli scored?” It links to the table behind each answer. Tables have different depths, so questions about players or splits outside the published rows may be unanswered.
+**World records** on `/rankings` has its own competition, format, and metric selectors. The bundled edition includes 567 published record entries across men’s and women’s Tests, ODIs, and T20Is. Ask supports questions such as “Most ODI hundreds?”, “Top 3 Test wicket-takers”, and “How many ODI hundreds has Kohli scored?” Tables have different depths, so questions about players or splits outside the published rows may be unanswered.
 
-For selected records, choose **Check with ICC** in the answer dialog to compare the figure against an identified ICC publication. The check only reports agreement when the publisher's text contains the matching number in context. A disagreement or unavailable report leaves the record table accessible.
+For selected records, API clients can send `checkSource: true` with the question to compare the figure against an identified ICC publication. The check only reports agreement when the publisher's text contains the matching number in context.
 
 The normalized record tables are adapted from the Wikipedia contributors’ [cricket record lists](https://en.wikipedia.org/wiki/Lists_of_cricket_records) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The server refreshes each of the six editions daily and keeps the last good table through source failures. Set `CRICKET_RECORDS_REFRESH=false` to use bundled data only.
 
@@ -125,7 +125,7 @@ The server checks the ICC's public ranking feed in the background every six hour
 
 Try “How does DLS work?”, “Who won the 2011 Cricket World Cup?”, “Where is Eden Gardens?”, “Top 3 women’s ODI bowlers”, or “When does India play next?”. On a match with a detailed scorecard, try “Who bowled the first over?” or ask how many runs a named player scored. The scorecard can only answer from deliveries it has received.
 
-Common rules have links to the ICC or MCC. For a general topic, the server sends the detected topic to the public Wikipedia API and displays a cited excerpt if it finds a matching cricket article. Links show the article and its license. Exact match and ranking figures come from the structured data. Set `CRICKET_KNOWLEDGE_LOOKUP=false` to disable external topic lookup while keeping stored answers and rule explanations available.
+The server explains common rules and uses structured data for exact match and ranking figures. For a general topic, it sends the detected topic to the public Wikipedia API and displays an excerpt if it finds a matching cricket article. The collapsed **Article credits** disclosure contains the article and license for quoted text. Set `CRICKET_KNOWLEDGE_LOOKUP=false` to disable external topic lookup while keeping stored answers and rule explanations available.
 
 ## Wicket alerts and voice input
 
