@@ -96,8 +96,8 @@ Without a configured email transport, the original signup/login demo API still w
 
 Open `/` or `/cricket` for international Tests, ODIs and T20Is. Enter a team name, abbreviation or series to search across Live, Results, and Schedule. The format and competition filters also apply to search results. Scores from the open sources update as those sources publish them.
 
-- The server checks the [Wikipedia international calendar](https://en.wikipedia.org/wiki/International_cricket_in_2026%E2%80%9327) and linked tour articles every five minutes via MediaWiki. It extracts fixture dates, results and innings totals and credits the articles and their CC BY-SA license.
-- The server checks [Cricsheet](https://cricsheet.org/licensing/) every three hours. It accepts international records only and computes batting and bowling cards from the published deliveries. Detailed archives can arrive after the result.
+- The server checks the [Wikipedia international calendar](https://en.wikipedia.org/wiki/International_cricket_in_2026%E2%80%9327) and linked tour articles every five minutes via MediaWiki. Fixtures, results and innings totals are adapted from those articles under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- International scorecards include information from the [Cricsheet match database](https://cricsheet.org/downloads/), available under the [Open Data Commons Attribution License 1.0](https://opendatacommons.org/licenses/by/1-0/). The server checks for new archive data every three hours and computes batting and bowling cards from the published deliveries. Detailed archives can arrive after the result.
 - For provider-reported live scores, configure `CRICKET_LIVE_API_KEY` with an authorized [Sportradar Cricket v2 key](https://developer.sportradar.com/cricket/reference/cricket-overview). Set `CRICKET_LIVE_ACCESS=t` for trial or `p` for production. The server checks once a minute while international matches are live and less often when idle.
 - The server retains the last successful results through restarts and upstream interruptions. The sync timestamp describes retrieval, while the match date describes play.
 

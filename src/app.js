@@ -525,7 +525,10 @@ export async function createMatchServer({
     if (!team) return res.status(404).send('Team profile not found.');
     res.sendFile('team.html', { root: publicDir });
   });
-  app.get(['/', '/cricket'], (_req, res) => res.sendFile('cricket.html', { root: publicDir }));
+  app.get(['/', '/cricket', '/cricket.html'], (_req, res) => {
+    res.links({ describedby: 'https://github.com/jayavarman-123/India-AI-Open#international-match-centre' });
+    res.sendFile('cricket.html', { root: publicDir });
+  });
   app.get('/demo', (_req, res) => res.sendFile('index.html', { root: publicDir }));
   app.use(express.static(publicDir, { maxAge: 0 }));
   app.use((_req, res) => res.status(404).send('Page not found.'));
