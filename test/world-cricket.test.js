@@ -97,6 +97,7 @@ test('reference pages and number-one answers share the verified snapshot', async
     ['/api/international/ask', 'Most ODI hundred', /Virat Kohli — 57 centuries/],
     ['/api/matches/demo/ask', 'How many ODI hundreds has Kohli scored?', /Virat Kohli — 57 centuries/],
     ['/api/international/ask', 'Top 3 Test wicket takers', /Muttiah Muralitharan.*Shane Warne.*James Anderson/],
+    ['/api/international/ask', 'Most runs in Test cricket', /Sachin Tendulkar — 15,921 runs/],
     ['/api/international/ask', 'Most women’s T20I hundreds', /Esha Oza — 5 centuries/],
     ['/api/international/ask', 'Most ODI hundreds in the World Cup', /don’t have this tournament/],
   ]) {
@@ -107,6 +108,29 @@ test('reference pages and number-one answers share the verified snapshot', async
     assert.equal(request.status, 200);
     assert.match(result.answer, expected);
     if (!question.includes('World Cup')) assert.match(result.source, /^https:\/\/en\.wikipedia\.org\/wiki\//);
+  }
+});
+
+test('Ask distinguishes Test team innings records from player and combined totals', async t => {
+  const app = await createMatchServer({ autoSimulate: false });
+  t.after(() => app.stop());
+  app.server.listen(0, '127.0.0.1');
+  await once(app.server, 'listening');
+  const base = 'http://127.0.0.1:' + app.server.address().port;
+  const questions = [
+    ['/api/international/ask', 'Most runs in test by a test team', /Sri Lanka — 952\/6 declared · vs India · Colombo · 1997/],
+    ['/api/matches/demo/ask', 'Highest Test score by a team', /Sri Lanka — 952\/6 declared/],
+    ['/api/international/ask', 'What is India’s highest Test score?', /India — 759\/7 declared · vs England/],
+    ['/api/international/ask', 'Highest team score in women’s Tests', /India — 603\/6 declared · vs South Africa/],
+    ['/api/international/ask', 'Most Test runs by a team across all matches', /verified total for that combined scope/],
+    ['/api/international/ask', 'Highest Test team total by Australia', /Australia — 758\/8 declared · vs West Indies/],
+  ];
+  for (const [route, question, expected] of questions) {
+    const response = await fetch(base + route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+    });
+    assert.equal(response.status, 200, question);
+    assert.match((await response.json()).answer, expected, question);
   }
 });
 

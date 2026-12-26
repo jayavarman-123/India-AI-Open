@@ -2,7 +2,7 @@
 
 Krikbuzz Live is a mobile-first cricket match centre. Choose **Live** to follow the simulated India–Australia match, predict the next over, chat with fans, and ask about the score. The demo plays two innings of up to three overs and starts a new game under the same `demo` match ID. A fresh delivery arrives every 2.6 seconds.
 
-Open the [hackathon judging preview](https://suggestion-evanescence-identified-sit.trycloudflare.com/demo) to view scores and ask a question as a guest. This HTTPS preview runs through a temporary tunnel to the demo host.
+Open [Krikbuzz Live](https://krikbuzz-live-07w4.onrender.com/) to view scores and ask a question as a guest. Choose **Live** for the hackathon match centre.
 
 ## Run locally
 
@@ -89,6 +89,7 @@ Open `/` or `/cricket` for international Tests, ODIs and T20Is. Enter a team nam
 - The server checks the [Wikipedia international calendar](https://en.wikipedia.org/wiki/International_cricket_in_2026%E2%80%9327) and linked tour articles every five minutes via MediaWiki. Fixtures, results and innings totals are adapted from those articles under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - International scorecards include information from the [Cricsheet match database](https://cricsheet.org/downloads/), available under the [Open Data Commons Attribution License 1.0](https://opendatacommons.org/licenses/by/1-0/). The server checks for new archive data every three hours and computes batting and bowling cards from the published deliveries. Detailed archives can arrive after the result.
 - **Ask the Match** also searches 10,177 archived senior internationals (934 Tests, 3,289 ODIs and 5,954 T20Is across men's and women's cricket). Try `2023 world cup winner`, `2023 world cup final scorecard`, or `Ireland vs England ODI result 2020-08-04`. Refresh the historical snapshots with `node ops/import-cricket-history.js`. The archive has coverage gaps. For partial editions, leader totals are labeled with the number of archived matches, and published ICC totals take precedence when available.
+- Ask `most runs in Test cricket by a team` for the highest team innings score or `India’s highest Test score` for a national team record. Men’s Test team innings records are checked against the [Association of Cricket Statisticians and Historians](https://stats.acscricket.com/Records/Test/Overall/Team/Highest_Team_Totals.html).
 - For provider-reported live scores, configure `CRICKET_LIVE_API_KEY` with an authorized [Sportradar Cricket v2 key](https://developer.sportradar.com/cricket/reference/cricket-overview). Set `CRICKET_LIVE_ACCESS=t` for trial or `p` for production. The server checks once a minute while international matches are live and less often when idle.
 - The server retains the last successful results through restarts and upstream interruptions. The sync timestamp describes retrieval, while the match date describes play.
 

@@ -3,6 +3,7 @@ import { parse } from 'parse5';
 import { attribute, tableRows, walk, wikiEndpoint, wikiPage, words } from './international-calendar.js';
 import { getBytes } from './international-feed.js';
 import { createRecordVerifier } from './record-verification.js';
+import testTeamInnings from './reference/test-team-innings.json' with { type: 'json' };
 
 const fallback = new URL('./reference/records.json', import.meta.url);
 const day = 24 * 60 * 60 * 1000;
@@ -96,8 +97,8 @@ function parseRecordTable(table, metric) {
   const nameColumn = header.findIndex(column => person.test(column));
   if (valueColumn < 0 || nameColumn < 0) return null;
   const team = header.findIndex(column => /^(?:batting )?team$/.test(column));
-  const opponent = header.findIndex(column => /^(?:opposition|opponent)$/.test(column));
-  const date = header.findIndex(column => /^(?:date|season|period|span|.*career span)$/.test(column));
+  const opponent = header.findIndex(column => /^(?:opposition|opponent|against)$/.test(column));
+  const date = header.findIndex(column => /^(?:date|year|season|period|span|.*career span)$/.test(column));
   const leaders = [];
   const names = new Set();
   for (const row of rows.slice(1)) {
@@ -161,26 +162,80 @@ function describe(group, row) {
   return row.name + ' — ' + row.value + ' ' + unit;
 }
 
+function teamScoreRows(group) {
+  return (group?.rows ?? []).map(row => {
+    const [, name, opponent] = /^(.*?)\s*\(v(?:s)?\.?\s+(.+?)\)\s*$/i.exec(row.name) ?? [];
+    return {
+      ...row, name: name ?? row.name,
+      context: [opponent ? 'vs ' + opponent : '', row.context].filter(Boolean).join(' · '),
+    };
+  });
+}
+
+const mensTestTeamRows = testTeamInnings.rows.map(([name, value, opponent, venue, season], index) => ({
+  rank: index + 1, name, value, context: 'vs ' + opponent + ' · ' + venue + ' · ' + season,
+}));
+const countRequested = query => Number(query.match(/\btop\s+(\d+)\b/)?.[1]);
+
+function teamScoreAnswer(catalog, scope, query, title) {
+  if (/\b(?:individual|players?|batters?|batsm[ae]n)\b/.test(query) ||
+      !/\b(?:highest|largest|biggest|most|top|record)\b.*\b(?:score[ds]?|scoring|runs|totals?)\b/.test(query)) return null;
+  const useTestRecords = scope?.division === 'mens' && scope.format === 'test';
+  const group = scope?.groups.find(entry => entry.metric === 'teamTotal');
+  const rows = useTestRecords ? mensTestTeamRows : teamScoreRows(group);
+  const countries = new Set([
+    ...mensTestTeamRows.map(row => row.name),
+    ...catalog.flatMap(item => teamScoreRows(item.groups.find(entry => entry.metric === 'teamTotal')).map(row => row.name)),
+  ]);
+  const clean = ' ' + identity(query) + ' ';
+  const named = [...countries].filter(country => {
+    const name = identity(country);
+    return clean.includes(' ' + name + ' ') || clean.includes(' ' + name + 's ');
+  });
+  const teamPhrasing = /\b(?:teams?|sides?)\b/.test(query) ||
+    named.some(country => clean.includes(' ' + identity(country) + 's ') ||
+      clean.includes(' by ' + identity(country) + ' '));
+  if (!teamPhrasing) return null;
+  if (/\b(?:(?:tests?|matches) combined|both innings|aggregate|career|across (?:all|every))\b/.test(query)) {
+    return { answer: 'I have verified ' + title + ' team records for a single innings. I don’t have a verified total for that combined scope.' };
+  }
+  if (named.length > 1 || /\b(?:ipl|world cups?|versus|vs|against|between|since|in \d{4}|on debut|second innings|third innings|fourth innings)\b/.test(query)) {
+    return { answer: 'I don’t have a verified ' + title + ' team innings record for that specific opponent, period or innings.' };
+  }
+  const team = named[0];
+  const selected = team ? rows.filter(row => row.name === team) : rows;
+  if (!selected.length) {
+    return { answer: 'I don’t have a verified ' + title + ' team innings total' + (team ? ' for ' + team : '') + '.' };
+  }
+  const count = Math.min(10, countRequested(query) || 1);
+  const summaries = selected.slice(0, count).map(row => row.name + ' — ' + row.value + (row.context ? ' · ' + row.context : ''));
+  return {
+    answer: title[0].toUpperCase() + title.slice(1) + ' · highest team innings total\n' + summaries.join('\n'),
+    source: useTestRecords ? testTeamInnings.source : group.source,
+  };
+}
+
 export function answerRecord(catalog, question, present = ({ result }) => result) {
   const query = question.toLowerCase().replace(/[’']/g, '').replace(/[‐‑–—]/g, '-');
   if (/\b(?:this match|this innings|last over|today|forecast|predict|probability|will|would)\b/.test(query)) return null;
-  if (!/\b(?:records?|most|highest|biggest|fastest|best|lowest|top|leading|how many|how much|of)\b/.test(query)) return null;
+  if (!/\b(?:records?|most|highest|largest|biggest|fastest|best|lowest|top|leading|how many|how much|of)\b/.test(query)) return null;
   const requested = Object.entries({ test: /\btests?\b/, odi: /\b(?:w?odis?|one[ -]day)\b/, t20i: /\b(?:w?t20i?s?|twenty20)\b/ })
     .filter(([, pattern]) => pattern.test(query)).map(([format]) => format);
   if (!requested.length) return null;
   const metric = Object.entries(metrics).find(([, definition]) => definition[3].test(query))?.[0];
-  if (!metric) return null;
-  if (requested.length > 1) return { answer: 'Ask for one cricket format at a time.' };
+  if (requested.length > 1) return metric ? { answer: 'Ask for one cricket format at a time.' } : null;
   const division = /\b(?:women(?:s)?|female|wodi|wt20i)\b/.test(query) ? 'womens' : 'mens';
   const format = requested[0];
   const title = divisions[division] + ' ' + formats[format];
+  const scope = catalog.find(item => item.division === division && item.format === format);
+  const teamScore = teamScoreAnswer(catalog, scope, query, title);
+  if (teamScore || !metric) return teamScore;
   if (/\b(?:ipl|world cups?|versus|against|between|since|calendar year|in \d{4}|(?:per|this) (?:season|year)|on debut)\b/.test(query)) {
     return { answer: 'I have career and all-time records for ' + title + '. I don’t have this tournament, opponent, or date split.', needsLookup: true };
   }
-  const scope = catalog.find(item => item.division === division && item.format === format);
   const group = scope?.groups.find(item => item.metric === metric);
   if (!group) return { answer: 'I don’t have a verified ' + title + ' table for that record yet.', needsLookup: true };
-  const requestedCount = Number(query.match(/\btop\s+(\d+)\b/)?.[1]);
+  const requestedCount = countRequested(query);
   const playerQuestion = /\bhow many\b/.test(query);
   const clean = ' ' + identity(query) + ' ';
   const names = [...new Set(group.rows.map(row => identity(row.name)))];
