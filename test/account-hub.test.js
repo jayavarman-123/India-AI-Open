@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { get } from 'node:http';
 import test from 'node:test';
 import { createMatchServer } from '../src/app.js';
@@ -58,7 +58,10 @@ async function start(t, options = {}) {
   return { ...app, origin, request, post };
 }
 
-test('Brevo sends email verification codes', async () => {
+test('password recovery sends via Brevo and consumes the code with the password change', async t => {
+  const outbox = new EventEmitter();
+  let time = Date.now();
+  let count = 0;
   const env = { AUTH_EMAIL_MODE: 'brevo', AUTH_CODE_SECRET: 'x'.repeat(32),
     BREVO_API_KEY: 'fixture-key', BREVO_FROM_EMAIL: 'verify@example.test' };
   const email = mailConfig(env, async (url, init) => {
@@ -69,23 +72,58 @@ test('Brevo sends email verification codes', async () => {
     assert.equal(init.headers['Content-Type'], 'application/json');
     const message = JSON.parse(init.body);
     assert.deepEqual(message.sender, { email: env.BREVO_FROM_EMAIL, name: 'Krikbuzz Live' });
-    assert.deepEqual(message.to, [{ email: fan.email }]);
-    assert.equal(message.subject, 'Your Krikbuzz Live verification code');
-    assert.match(message.textContent, /verification code is 123456/);
+    count++;
+    outbox.emit('sent', message);
     return Response.json({ messageId: 'fixture-message' }, { status: 201 });
   });
   assert.throws(() => mailConfig({ ...env, BREVO_FROM_EMAIL: 'invalid' }), /BREVO_FROM_EMAIL/);
-  await email.send({ email: fan.email, code: '123456' });
+  const app = await start(t, { email: { ...email, now: () => time } });
+  const loginPage = await (await app.request('/login')).text();
+  assert.match(loginPage, /Forgot password\?/);
+  assert.doesNotMatch(loginPage, /Sign in with (?:Google|Facebook)/i);
+  const signup = await (await app.post('/api/auth/signup', fan)).json();
+  const forgot = '/api/auth/password/forgot';
+  const reset = '/api/auth/password/reset';
+  const sendCode = async () => {
+    const sent = once(outbox, 'sent', { signal: AbortSignal.timeout(1000) });
+    const response = await app.post(forgot, { email: fan.email });
+    assert.equal(response.status, 202);
+    assert.deepEqual(await response.json(), { status: 'accepted' });
+    const [message] = await sent;
+    assert.equal(message.subject, 'Your Krikbuzz Live password reset code');
+    assert.deepEqual(message.to, [{ email: fan.email }]);
+    assert.match(message.textContent, /password reset code is \d{8}\./);
+    return message.textContent.match(/\b\d{8}\b/)[0];
+  };
+  const unknown = await app.post(forgot, { email: 'missing@example.test' });
+  assert.equal(unknown.status, 202);
+  assert.deepEqual(await unknown.json(), { status: 'accepted' });
+  const oldCode = await sendCode();
+  assert.equal((await app.post(forgot, { email: fan.email })).status, 202);
+  assert.equal(count, 1);
+  const password = 'changed-fixtures-password';
+  const change = code => app.post(reset, { email: fan.email, password, code });
+  const wrong = oldCode === '00000000' ? '00000001' : '00000000';
+  for (let i = 0; i < 5; i++) assert.equal((await change(wrong)).status, 400);
+  assert.equal((await change(oldCode)).status, 400);
+  time += 60_001;
+  const expired = await sendCode();
+  time += 10 * 60_000;
+  assert.equal((await change(expired)).status, 400);
+  const code = await sendCode();
+  const outcomes = await Promise.all([change(code), change(code)]);
+  assert.deepEqual(outcomes.map(response => response.status).sort(), [204, 400]);
+  assert.equal((await app.request('/api/auth/session', { token: signup.token })).status, 401);
+  assert.equal((await app.post('/api/auth/login', { email: fan.email, password: fan.password })).status, 401);
+  const login = await app.post('/api/auth/login', { email: fan.email, password });
+  assert.equal(login.status, 200);
+  assert.equal((await login.json()).user.emailVerified, true);
 });
 
-test('the account page offers email sign-in and signup without password recovery', async t => {
+test('password recovery reports when mail delivery has not been configured', async t => {
   const app = await start(t);
-  const loginPage = await (await app.request('/login')).text();
-  assert.ok(loginPage.includes('action="/api/auth/login"'));
-  assert.match(loginPage, /Create an account/);
-  assert.doesNotMatch(loginPage, /forgot password|reset code|reset password|sign in with (?:google|facebook)/i);
-  assert.equal((await app.post('/api/auth/password/forgot', { email: fan.email })).status, 404);
-  assert.equal((await app.post('/api/auth/password/reset', { email: fan.email })).status, 404);
+  assert.equal((await (await app.request('/api/auth/options')).json()).passwordReset, false);
+  assert.equal((await app.post('/api/auth/password/forgot', { email: fan.email })).status, 503);
 });
 
 test('email challenges enforce consent, attempt limits, cooldown, expiry and one-time session rotation', async t => {

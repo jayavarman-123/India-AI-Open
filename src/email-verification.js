@@ -10,10 +10,11 @@ const maxAttempts = 5;
 const maxPerWindow = 5;
 const sendWindow = 60 * 60_000;
 
-function codeMessage(code) {
+function codeMessage(code, purpose) {
+  const label = purpose === 'password-reset' ? 'password reset' : 'verification';
   return {
-    subject: 'Your Krikbuzz Live verification code',
-    text: 'Your Krikbuzz Live verification code is ' + code + '. It expires in 10 minutes. If you did not request it, you can ignore this email.',
+    subject: 'Your Krikbuzz Live ' + label + ' code',
+    text: 'Your Krikbuzz Live ' + label + ' code is ' + code + '. It expires in 10 minutes. If you did not request it, you can ignore this email.',
   };
 }
 
@@ -50,8 +51,8 @@ export function mailConfig(env, fetcher = fetch) {
     }
     return {
       secret: AUTH_CODE_SECRET,
-      send({ email, code }) {
-        const { subject, text } = codeMessage(code);
+      send({ email, code, purpose }) {
+        const { subject, text } = codeMessage(code, purpose);
         return sendViaApi(fetcher, 'https://api.brevo.com/v3/smtp/email', { 'api-key': apiKey }, {
           sender: { email: from, name: 'Krikbuzz Live' },
           to: [{ email }], subject, textContent: text,
@@ -65,9 +66,9 @@ export function mailConfig(env, fetcher = fetch) {
     }
     return {
       secret: AUTH_CODE_SECRET,
-      send({ email, code }) {
+      send({ email, code, purpose }) {
         return sendViaApi(fetcher, 'https://api.resend.com/emails', { Authorization: 'Bearer ' + RESEND_API_KEY }, {
-          from: RESEND_FROM, to: [email], ...codeMessage(code),
+          from: RESEND_FROM, to: [email], ...codeMessage(code, purpose),
         });
       },
     };
@@ -85,9 +86,9 @@ export function mailConfig(env, fetcher = fetch) {
   });
   return {
     secret: AUTH_CODE_SECRET,
-    async send({ email, code }) {
+    async send({ email, code, purpose }) {
       await mailer.sendMail({
-        from: SMTP_FROM, to: { address: email, name: '' }, ...codeMessage(code),
+        from: SMTP_FROM, to: { address: email, name: '' }, ...codeMessage(code, purpose),
       });
     },
   };

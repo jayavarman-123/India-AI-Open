@@ -66,7 +66,9 @@ export function createAuth({ sql, transaction }) {
       const hasPassword = user && user.password_hash !== 'social';
       const [salt, hash] = hasPassword ? user.password_hash.split(':').map(value => Buffer.from(value, 'hex')) : [fakeSalt, Buffer.alloc(64)];
       const actual = await derive(password, salt, 64);
-      return timingSafeEqual(actual, hash) && hasPassword ? user : null;
+      if (!timingSafeEqual(actual, hash) || !hasPassword) return null;
+      const current = byId(user.id);
+      return current?.password_hash === user.password_hash ? current : null;
     },
     issue(user) {
       const token = randomBytes(32).toString('base64url');

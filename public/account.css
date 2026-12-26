@@ -16,6 +16,8 @@
 .account-description { margin-bottom: 22px; font-size: .98rem; }
 .provider-note { margin-top: 7px; font-size: .74rem; }
 .local-mode-note { margin: 0 0 9px; }
+.forgot-password { justify-self: end; }
+.back-to-signin { margin-top: 14px; }
 .account-form, .account-form label { display: grid; }
 .account-form { gap: 12px; }
 .account-form label { gap: 5px; color: #e1e9f5; font-weight: 650; font-size: .82rem; }
