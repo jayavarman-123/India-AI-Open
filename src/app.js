@@ -548,7 +548,10 @@ export async function createMatchServer({
 
   app.use('/api', (_req, res) => fail(res, 404, 'Endpoint not found.'));
   app.get('/login', (_req, res) => res.sendFile('login.html', { root: publicDir }));
-  app.get('/rankings', (_req, res) => res.sendFile('rankings.html', { root: publicDir }));
+  app.get(['/rankings', '/rankings.html'], (_req, res) => {
+    res.links({ describedby: 'https://github.com/jayavarman-123/India-AI-Open#national-squads-and-world-rankings' });
+    res.sendFile('rankings.html', { root: publicDir });
+  });
   app.get('/teams/:code', (req, res) => {
     const team = reference.team(req.params.code);
     if (!team) return res.status(404).send('Team profile not found.');

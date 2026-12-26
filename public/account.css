@@ -10,10 +10,6 @@
 .visual-heading { color: #fbfeff; font-size: clamp(3rem, 6.5vw, 6rem); font-weight: 850; line-height: .92; letter-spacing: -.08em; margin: 12px 0 24px; }
 .visual-heading em { font-style: normal; color: #98f7bd; }
 .visual-caption { max-width: 32ch; color: #c3d4df; }
-.visual-fixture { display: flex; flex-wrap: wrap; gap: 9px 14px; align-items: center; margin-top: 27px; padding-top: 17px; border-top: 1px solid #b3e1fd40; }
-.visual-fixture span { font-weight: 810; }
-.visual-fixture b, .visual-fixture small { color: #afc4d4; }
-.visual-fixture small { margin-left: auto; font-size: .65rem; letter-spacing: .12em; }
 .account-panel { width: 100%; max-width: 460px; margin-inline: auto; min-width: 0; }
 .account-panel h1 { margin-top: 8px; margin-bottom: 9px; font-size: clamp(2rem, 4vw, 3.4rem); font-weight: 820; letter-spacing: -.06em; line-height: 1.05; }
 .account-description, .provider-note { color: #afbdd0; overflow-wrap: anywhere; }
@@ -44,7 +40,7 @@
   .account-layout { grid-template-columns: 1fr; gap: 25px; margin-top: 0; }
   .account-visual { min-height: 165px; padding: 16px; border-radius: 17px; }
   .visual-top { font-size: .58rem; padding: 5px 8px; margin-bottom: 12px; }
-  .visual-kicker, .visual-caption, .visual-fixture { display: none; }
+  .visual-kicker, .visual-caption { display: none; }
   .visual-heading { font-size: clamp(2.15rem, 8vw, 3.1rem); margin: 0; letter-spacing: -.06em; }
   .account-panel { padding: 0 3px; }
 }

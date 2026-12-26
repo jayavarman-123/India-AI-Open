@@ -33,8 +33,6 @@ button.leader-card:hover { border-color: var(--mint); }
 .record-card .reference-link { display: inline-block; margin-top: 6px; }
 .record-context { display: block; color: var(--muted); text-wrap: balance; font-weight: 400; }
 #record-controls { margin-bottom: 10px; }
-#record-attribution { margin-top: 10px; }
-#record-attribution summary { cursor: pointer; }
 .panel-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; justify-content: space-between; padding: 11px; }
 .reference-section > .panel-heading:only-of-type { padding-inline: 0; }
 .reference-panel > .panel-heading:only-of-type { padding-inline: 11px; }

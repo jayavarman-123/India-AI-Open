@@ -86,7 +86,6 @@ function renderRecords() {
     ?? groups.find(row => row.metric === 'centuries') ?? groups[0];
   select.replaceChildren(...groups.map(item => option(item.metric, item.title)));
   $('record-table').hidden = !group;
-  $('record-attribution').hidden = !group;
   select.disabled = !group;
   if (!group) {
     $('records-context').textContent = 'No published record table is available for this format.';
@@ -94,7 +93,6 @@ function renderRecords() {
   }
   select.value = group.metric;
   $('records-context').textContent = group.rows.length + ' published entries · ' + dateLabel(group.capturedAt ?? scope.capturedAt);
-  $('record-source').href = group.source;
   $('record-value-heading').textContent = group.unit[0].toUpperCase() + group.unit.slice(1);
   $('world-records').replaceChildren(...group.rows.map(record => {
     const row = element('tr');
