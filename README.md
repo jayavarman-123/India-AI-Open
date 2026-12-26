@@ -73,6 +73,8 @@ Open `/login` to sign in or create an account. The score and Cricket hub remain 
 
 For real email delivery, set `AUTH_EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM`. Set `AUTH_CODE_SECRET` to a persistent random secret of at least 32 characters. Generate one privately using `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Store credentials in the hosting environment. Codes expire after 10 minutes. Resends use a 60-second cooldown and an hourly limit. Five failed guesses lock a code.
 
+On free Render, use `AUTH_EMAIL_MODE=resend` with `RESEND_API_KEY`, `RESEND_FROM` from a verified sending domain, and `AUTH_CODE_SECRET`. This sends verification emails over HTTPS. [Render outbound port limits](https://render.com/docs/outbound-connections#blocked-ports) · [Verify a Resend domain](https://resend.com/docs/dashboard/domains/introduction).
+
 Set `AUTH_ORIGIN` to the exact browser origin. For local Google testing, use `http://127.0.0.1:3000` and open the app at that address. On a public host, use its HTTPS origin. Register the exact callback URLs in the provider dashboards.
 
 The login page uses the official multicolor G from [Google's published sign-in branding assets](https://developers.google.com/identity/branding-guidelines).
@@ -86,13 +88,13 @@ The login page uses the official multicolor G from [Google's published sign-in b
 2. In Meta for Developers, create or select the Krikbuzz app, configure **Facebook Login**, and add the HTTPS callback under **Valid OAuth Redirect URIs**. Use an account with an app role while testing in development mode. Permission access for public users is managed in Meta. [Meta app dashboard](https://developers.facebook.com/apps/) · [Facebook Login settings](https://developers.facebook.com/documentation/facebook-login/guides/advanced/manual-flow).
 3. Save the client IDs and secrets in your server's private environment. Use the Git-ignored `.env` for local tests. Restart the corresponding app and open `/login` to see which providers are ready.
 
-Facebook sign-in requires an enabled email verification transport. In production, use SMTP. Google addresses outside a Google-managed email domain also require a separate verification code. If an email already has a Krikbuzz account, use that account’s original sign-in method. If a temporary preview hostname changes, register the new callback and update `AUTH_ORIGIN` before testing the new address.
+Facebook sign-in requires an enabled email verification transport. Google addresses outside a Google-managed email domain also require a separate verification code. If an email already has a Krikbuzz account, use that account’s original sign-in method. If a temporary preview hostname changes, register the new callback and update `AUTH_ORIGIN` before testing the new address.
 
-Without a configured email transport, the original signup/login demo API still works. Use SMTP with verification enabled on a public deployment.
+Without a configured email transport, the original signup/login demo API still works.
 
 ## International match centre
 
-Open `/` or `/cricket` for international Tests, ODIs and T20Is. Filter by team, format and competition. Scores from the open sources update as those sources publish them.
+Open `/` or `/cricket` for international Tests, ODIs and T20Is. Enter a team name, abbreviation or series to search across Live, Results, and Schedule. The format and competition filters also apply to search results. Scores from the open sources update as those sources publish them.
 
 - The server checks the [Wikipedia international calendar](https://en.wikipedia.org/wiki/International_cricket_in_2026%E2%80%9327) and linked tour articles every five minutes via MediaWiki. It extracts fixture dates, results and innings totals and credits the articles and their CC BY-SA license.
 - The server checks [Cricsheet](https://cricsheet.org/licensing/) every three hours. It accepts international records only and computes batting and bowling cards from the published deliveries. Detailed archives can arrive after the result.

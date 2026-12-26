@@ -9,7 +9,10 @@ const maxAttempts = 5;
 const maxPerWindow = 5;
 const sendWindow = 60 * 60_000;
 
-export function mailConfig(env) {
+const subject = 'Your Krikbuzz Live verification code';
+const codeText = code => 'Your Krikbuzz Live code is ' + code + '. It expires in 10 minutes. If you did not request it, you can ignore this email.';
+
+export function mailConfig(env, fetcher = fetch) {
   const mode = env.AUTH_EMAIL_MODE || 'off';
   if (mode === 'off') return {};
   if (mode === 'local') {
@@ -23,8 +26,25 @@ export function mailConfig(env) {
       },
     };
   }
-  if (mode !== 'smtp') throw new Error('AUTH_EMAIL_MODE must be off, local or smtp.');
-  const { SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, AUTH_CODE_SECRET } = env;
+  const { AUTH_CODE_SECRET, RESEND_API_KEY, RESEND_FROM, SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM } = env;
+  if (mode === 'resend') {
+    if (!RESEND_API_KEY?.trim() || !RESEND_FROM?.trim() || !AUTH_CODE_SECRET || AUTH_CODE_SECRET.length < 32) {
+      throw new Error('RESEND_API_KEY, RESEND_FROM and AUTH_CODE_SECRET (at least 32 characters) are required.');
+    }
+    return {
+      secret: AUTH_CODE_SECRET,
+      async send({ email, code }) {
+        const response = await fetcher('https://api.resend.com/emails', {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+          headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: RESEND_FROM, to: [email], subject, text: codeText(code) }),
+        });
+        await response.body?.cancel();
+        if (!response.ok) throw new Error('Email provider rejected the verification message.');
+      },
+    };
+  }
+  if (mode !== 'smtp') throw new Error('AUTH_EMAIL_MODE must be off, local, smtp or resend.');
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASSWORD || !SMTP_FROM || !AUTH_CODE_SECRET || AUTH_CODE_SECRET.length < 32) {
     throw new Error('SMTP settings and AUTH_CODE_SECRET (at least 32 characters) are required.');
   }
@@ -39,8 +59,7 @@ export function mailConfig(env) {
     secret: AUTH_CODE_SECRET,
     async send({ email, code }) {
       await mailer.sendMail({
-        from: SMTP_FROM, to: { address: email, name: '' }, subject: 'Your Krikbuzz Live verification code',
-        text: 'Your Krikbuzz Live code is ' + code + '. It expires in 10 minutes. If you did not request it, you can ignore this email.',
+        from: SMTP_FROM, to: { address: email, name: '' }, subject, text: codeText(code),
       });
     },
   };

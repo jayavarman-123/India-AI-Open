@@ -3,8 +3,30 @@ import { once } from 'node:events';
 import { get } from 'node:http';
 import test from 'node:test';
 import { createMatchServer } from '../src/app.js';
+import { mailConfig } from '../src/email-verification.js';
 
 const fan = { email: 'new-fan@example.test', password: 'fixtures-only-test-password', name: 'New Fan' };
+
+test('verification can send through HTTPS on a host without SMTP access', async () => {
+  const env = { AUTH_EMAIL_MODE: 'resend', AUTH_CODE_SECRET: 'x'.repeat(32),
+    RESEND_API_KEY: 'fixture-key', RESEND_FROM: 'Krikbuzz <verify@example.test>' };
+  let status = 200;
+  const config = mailConfig(env, async (url, init) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    assert.equal(init.method, 'POST');
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.headers.Authorization, 'Bearer fixture-key');
+    const message = JSON.parse(init.body);
+    assert.equal(message.from, env.RESEND_FROM);
+    assert.deepEqual(message.to, [fan.email]);
+    assert.match(message.text, /123456/);
+    return new Response(null, { status });
+  });
+  await config.send({ email: fan.email, code: '123456' });
+  status = 429;
+  await assert.rejects(config.send({ email: fan.email, code: '123456' }), /rejected/);
+  assert.throws(() => mailConfig({ ...env, RESEND_FROM: '' }), /RESEND_FROM/);
+});
 
 function oauthStart(app, path, origin) {
   return new Promise((resolve, reject) => {

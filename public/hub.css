@@ -24,6 +24,8 @@
 .international-layout { display: grid; gap: 11px; align-items: start; }
 .international-layout:has(.match-detail:not([hidden])) { grid-template-columns: minmax(0, .95fr) minmax(320px, 1.05fr); }
 .international-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(278px, 100%), 1fr)); gap: 8px; min-width: 0; }
+.match-search-groups { display: grid; gap: 14px; min-width: 0; }
+.match-search-groups h3 { margin: 0 0 6px; font-size: .9rem; }
 .international-layout:has(.match-detail:not([hidden])) .international-grid { grid-template-columns: 1fr; }
 .international-card, .match-detail { border-radius: 10px; background: var(--card); border: 1px solid var(--border); min-width: 0; }
 .international-card:has(button[aria-expanded="true"]) { border-color: #70cba1; }

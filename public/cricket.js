@@ -8,6 +8,7 @@ const divisions = { mens: 'Men’s', womens: 'Women’s' };
 const statuses = {
   live: 'Live', scheduled: 'Scheduled', completed: 'Result', pending: 'Awaiting update', postponed: 'Postponed',
 };
+const matchViews = { live: 'Live matches', upcoming: 'Schedule', results: 'Results' };
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const matchIdFormat = /^(?:wiki-[a-f0-9]{20}|(?:cs|sr)-\d{1,20})$/;
 const params = new URLSearchParams(location.search);
@@ -55,7 +56,7 @@ function dateText(match) {
   return match.date === match.endDate ? dateLabel(match.date) : dateLabel(match.date) + ' – ' + dateLabel(match.endDate);
 }
 
-function cardFor(match) {
+function cardFor(match, showSeries = false) {
   const card = element('article', undefined, 'international-card');
   const button = element('button');
   button.type = 'button';
@@ -82,14 +83,15 @@ function cardFor(match) {
     result.dataset.status = match.status;
     button.append(result);
   }
+  if (showSeries && match.series) button.append(element('p', match.series, 'card-meta'));
   button.append(element('p', dateText(match) + (match.venue ? ' · ' + match.venue : ''), 'card-meta'));
   button.addEventListener('click', () => selectMatch(match));
   card.append(button);
   return card;
 }
 
-function renderList(force = false) {
-  $('matches-heading').textContent = { live: 'Live matches', upcoming: 'Schedule', results: 'Results' }[phase];
+function renderList() {
+  $('matches-heading').textContent = matchViews[phase];
   for (const button of document.querySelectorAll('[data-phase]')) {
     button.setAttribute('aria-pressed', String(button.dataset.phase === phase));
   }
@@ -101,27 +103,36 @@ function renderList(force = false) {
   const format = $('match-format').value;
   const division = $('match-division').value;
   const query = $('match-search').value.trim();
-  const { rows, outsideView } = findInternationalMatches({ ...data, live }, phase, { format, division, query });
-  if (outsideView) $('matches-heading').textContent = 'Search results';
-  const key = JSON.stringify([phase, selected, rows]);
-  if (force || lastRows !== key) {
+  const { rows, groups, searching } = findInternationalMatches({ ...data, live }, phase, { format, division, query });
+  if (searching) $('matches-heading').textContent = 'Search results';
+  const key = JSON.stringify([phase, selected, searching, rows]);
+  if (lastRows !== key) {
     const focused = document.activeElement?.dataset.match;
-    $('match-list').replaceChildren(...rows.map(cardFor));
+    const list = $('match-list');
+    list.classList.toggle('international-grid', !searching);
+    list.classList.toggle('match-search-groups', searching);
+    if (searching) {
+      list.replaceChildren(...groups.map(group => {
+        const section = element('section');
+        const grid = element('div', undefined, 'international-grid');
+        grid.append(...group.rows.map(match => cardFor(match, true)));
+        section.append(element('h3', matchViews[group.phase]), grid);
+        return section;
+      }));
+    } else {
+      list.replaceChildren(...rows.map(match => cardFor(match)));
+    }
     if (focused) [...$('match-list').querySelectorAll('button')].find(button => button.dataset.match === focused)?.focus();
     lastRows = key;
   }
   const message = $('match-state');
-  message.hidden = rows.length > 0 && !query;
-  if (outsideView) {
-    message.textContent = 'No matches in this tab. Showing ' + rows.length + (rows.length === 1 ? ' match' : ' matches') + ' from other tabs.';
-    return;
-  }
-  if (query && rows.length) {
-    message.textContent = rows.length + (rows.length === 1 ? ' match found' : ' matches found') + ' in this tab.';
+  message.hidden = rows.length > 0 && !searching;
+  if (searching && rows.length) {
+    message.textContent = rows.length + (rows.length === 1 ? ' match found.' : ' matches found.');
     return;
   }
   if (rows.length) return;
-  if (query) message.textContent = 'No published matches fit this search and the selected filters.';
+  if (searching) message.textContent = data.status.syncing ? 'Loading matches for your search…' : 'No matches found. Try a different team, series, or filter.';
   else if (phase === 'live' && !liveAvailable) message.textContent = 'Live international scores are currently unavailable.';
   else if (format || division) message.textContent = 'No matches fit these filters.';
   else if (phase === 'live') message.textContent = 'No international matches are live right now.';
