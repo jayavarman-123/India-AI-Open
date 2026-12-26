@@ -35,8 +35,6 @@ The public feed can be read without an account. API clients send `Authorization:
 | GET | `/api/health` | | `{"status":"ok"}` |
 | POST | `/api/auth/signup` | `{email,password,name}` | `{token,user}` |
 | POST | `/api/auth/login` | `{email,password}` | `{token,user}` |
-| POST | `/api/auth/password/forgot` | `{email}` | HTTP 202 with the same response for known and unknown addresses |
-| POST | `/api/auth/password/reset` | `{email,code,password}` | HTTP 204 after the password is updated |
 | GET | `/api/matches` | | `{matches}` with the latest score, prediction window and innings summary |
 | GET | `/api/matches/:id/balls?since=<seq>` | Exclusive cursor | `{balls}`, in sequence order |
 | GET | `/api/matches/:id/overs` | | `{game,deliveries}` for the current demo game |
@@ -67,9 +65,9 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | Offline scorecard | PWA caches the demo scorecard and up to 20 previously opened international scorecards. |
 | Wicket push notifications | Opt-in per device. The Render Blueprint provisions a persistent VAPID identity. Requires a compatible browser. |
 
-## Email sign-in and password recovery
+## Email sign-in and verification
 
-Open `/login` to sign in, create an account or choose **Forgot password?**. The score and Cricket Hub remain available to guests. Password recovery emails an eight-digit, one-time code that expires after 10 minutes. A successful reset ends existing sessions. To test locally, set `AUTH_EMAIL_MODE=local` in `.env` and run the app on loopback. Verification and reset codes are written to the Git-ignored `data/email-preview.jsonl`. Local mode sends no outbound email and is rejected in production.
+Open `/login` to sign in with an email and password or create an account. The score and Cricket Hub remain available to guests. To test email verification locally, set `AUTH_EMAIL_MODE=local` in `.env` and run the app on loopback. Verification codes are written to the Git-ignored `data/email-preview.jsonl`. Local mode sends no outbound email and is rejected in production.
 
 For real email delivery, set `AUTH_EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM`. Set `AUTH_CODE_SECRET` to a persistent random secret of at least 32 characters. Generate one privately using `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Store credentials in the hosting environment. Codes expire after 10 minutes. Resends use a 60-second cooldown and an hourly limit. Five failed guesses lock a code.
 
@@ -78,9 +76,9 @@ On free Render, configure one HTTPS email provider in the service's private envi
 - **Brevo:** Verify a sender in Brevo and create an API key. Set `AUTH_EMAIL_MODE=brevo`, `BREVO_API_KEY`, `BREVO_FROM_EMAIL` to the verified address, and `AUTH_CODE_SECRET`. Brevo can substitute a compliant From address for a sender on a free email domain. [Create a Brevo sender](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email) · [Brevo sender requirements](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders).
 - **Resend:** Verify a sending domain and set `AUTH_EMAIL_MODE=resend`, `RESEND_API_KEY`, `RESEND_FROM`, and `AUTH_CODE_SECRET`. [Verify a Resend domain](https://resend.com/docs/dashboard/domains/introduction).
 
-After deploying the settings, use a test account to request a reset code, confirm inbox delivery, set a new password, and sign in again. [Render outbound port limits](https://render.com/docs/outbound-connections#blocked-ports).
+After deploying the settings, create a test account and check that the verification code arrives and verifies the email. [Render outbound port limits](https://render.com/docs/outbound-connections#blocked-ports).
 
-The default signup and login still work with email delivery off. Sending reset codes requires an email transport.
+The default signup and login work with email delivery off.
 
 ## International match centre
 

@@ -10,11 +10,10 @@ const maxAttempts = 5;
 const maxPerWindow = 5;
 const sendWindow = 60 * 60_000;
 
-function codeMessage(code, purpose) {
-  const label = purpose === 'password-reset' ? 'password reset' : 'verification';
+function codeMessage(code) {
   return {
-    subject: 'Your Krikbuzz Live ' + label + ' code',
-    text: 'Your Krikbuzz Live ' + label + ' code is ' + code + '. It expires in 10 minutes. If you did not request it, you can ignore this email.',
+    subject: 'Your Krikbuzz Live verification code',
+    text: 'Your Krikbuzz Live verification code is ' + code + '. It expires in 10 minutes. If you did not request it, you can ignore this email.',
   };
 }
 
@@ -51,8 +50,8 @@ export function mailConfig(env, fetcher = fetch) {
     }
     return {
       secret: AUTH_CODE_SECRET,
-      send({ email, code, purpose }) {
-        const { subject, text } = codeMessage(code, purpose);
+      send({ email, code }) {
+        const { subject, text } = codeMessage(code);
         return sendViaApi(fetcher, 'https://api.brevo.com/v3/smtp/email', { 'api-key': apiKey }, {
           sender: { email: from, name: 'Krikbuzz Live' },
           to: [{ email }], subject, textContent: text,
@@ -66,9 +65,9 @@ export function mailConfig(env, fetcher = fetch) {
     }
     return {
       secret: AUTH_CODE_SECRET,
-      send({ email, code, purpose }) {
+      send({ email, code }) {
         return sendViaApi(fetcher, 'https://api.resend.com/emails', { Authorization: 'Bearer ' + RESEND_API_KEY }, {
-          from: RESEND_FROM, to: [email], ...codeMessage(code, purpose),
+          from: RESEND_FROM, to: [email], ...codeMessage(code),
         });
       },
     };
@@ -86,9 +85,9 @@ export function mailConfig(env, fetcher = fetch) {
   });
   return {
     secret: AUTH_CODE_SECRET,
-    async send({ email, code, purpose }) {
+    async send({ email, code }) {
       await mailer.sendMail({
-        from: SMTP_FROM, to: { address: email, name: '' }, ...codeMessage(code, purpose),
+        from: SMTP_FROM, to: { address: email, name: '' }, ...codeMessage(code),
       });
     },
   };
