@@ -4,7 +4,7 @@ const teamCodes = {
   netherlands: 'ned dutch', 'new zealand': 'nz nzl nzc kiwi kiwis',
   pakistan: 'pak pakistani', scotland: 'sco scottish', 'south africa': 'sa rsa proteas',
   'sri lanka': 'sl sri lankan', 'united arab emirates': 'uae', 'united states': 'us usa',
-  'west indies': 'wi win windies west indian', zimbabwe: 'zim zimbabwean',
+  'west indies': 'wi win windies', zimbabwe: 'zim zimbabwean',
 };
 const aliases = new Set(Object.values(teamCodes).flatMap(codes => codes.split(' ')).filter(code => code.length <= 3));
 const formats = { test: 'test tests', odi: 'odi odis one day international', t20i: 't20 t20i t20is twenty20 international' };

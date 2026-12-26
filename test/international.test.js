@@ -17,12 +17,14 @@ test('team and series search groups all match statuses and respects competition 
   const fixture = { id: 'fixture', teams: ['India', 'Sri Lanka'], format: 't20i', division: 'womens', series: 'Sri Lanka tour of India' };
   const result = { id: 'result', teams: ['India', 'Australia'], format: 'test', division: 'mens', series: 'Border–Gavaskar Trophy' };
   const live = { id: 'live', teams: ['India', 'South Africa'], format: 'odi', division: 'mens' };
-  const lists = { live: [live], upcoming: [fixture], results: [result, live] };
+  const unrelated = { id: 'unrelated', teams: ['Pakistan', 'West Indies'], format: 't20i', division: 'womens', series: 'Pakistan women in the West Indies' };
+  const lists = { live: [live], upcoming: [fixture], results: [result, live, unrelated] };
   const across = findInternationalMatches(lists, 'live', { query: 'India' });
   assert.deepEqual(across.rows, [live, result, fixture]);
   assert.deepEqual(across.groups.map(group => group.phase), ['live', 'results', 'upcoming']);
   assert.deepEqual(findInternationalMatches(lists, 'live', { query: 'SL vs IND' }).rows, [fixture]);
   assert.deepEqual(findInternationalMatches(lists, 'results', { query: 'INDW v SL women’s T20' }).rows, [fixture]);
+  assert.deepEqual(findInternationalMatches(lists, 'live', { query: 'India', division: 'womens', format: 't20i' }).rows, [fixture]);
   assert.deepEqual(findInternationalMatches(lists, 'live', { query: 'Indian', division: 'mens', format: 'test' }).rows, [result]);
   assert.deepEqual(findInternationalMatches(lists, 'results', { query: 'gavaskar border' }).rows, [result]);
   assert.deepEqual(findInternationalMatches(lists, 'live', { query: 'India', division: 'womens', format: 'odi' }).rows, []);
