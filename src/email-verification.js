@@ -2,6 +2,7 @@ import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { appendFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import nodemailer from 'nodemailer';
+import { emailAddress } from './auth.js';
 
 const cooldown = 60_000;
 const validFor = 10 * 60_000;
@@ -15,6 +16,16 @@ function codeMessage(code, purpose) {
     subject: 'Your Krikbuzz Live ' + label + ' code',
     text: 'Your Krikbuzz Live ' + label + ' code is ' + code + '. It expires in 10 minutes. If you did not request it, you can ignore this email.',
   };
+}
+
+async function sendViaApi(fetcher, url, headers, message) {
+  const response = await fetcher(url, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify(message),
+  });
+  await response.body?.cancel().catch(() => {});
+  if (!response.ok) throw new Error('Email provider rejected the verification message.');
 }
 
 export function mailConfig(env, fetcher = fetch) {
@@ -32,24 +43,37 @@ export function mailConfig(env, fetcher = fetch) {
     };
   }
   const { AUTH_CODE_SECRET, RESEND_API_KEY, RESEND_FROM, SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM } = env;
+  if (mode === 'brevo') {
+    const apiKey = env.BREVO_API_KEY?.trim();
+    const from = emailAddress(env.BREVO_FROM_EMAIL);
+    if (!apiKey || !from || !AUTH_CODE_SECRET || AUTH_CODE_SECRET.length < 32) {
+      throw new Error('BREVO_API_KEY, BREVO_FROM_EMAIL and AUTH_CODE_SECRET (at least 32 characters) are required.');
+    }
+    return {
+      secret: AUTH_CODE_SECRET,
+      send({ email, code, purpose }) {
+        const { subject, text } = codeMessage(code, purpose);
+        return sendViaApi(fetcher, 'https://api.brevo.com/v3/smtp/email', { 'api-key': apiKey }, {
+          sender: { email: from, name: 'Krikbuzz Live' },
+          to: [{ email }], subject, textContent: text,
+        });
+      },
+    };
+  }
   if (mode === 'resend') {
     if (!RESEND_API_KEY?.trim() || !RESEND_FROM?.trim() || !AUTH_CODE_SECRET || AUTH_CODE_SECRET.length < 32) {
       throw new Error('RESEND_API_KEY, RESEND_FROM and AUTH_CODE_SECRET (at least 32 characters) are required.');
     }
     return {
       secret: AUTH_CODE_SECRET,
-      async send({ email, code, purpose }) {
-        const response = await fetcher('https://api.resend.com/emails', {
-          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
-          headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: RESEND_FROM, to: [email], ...codeMessage(code, purpose) }),
+      send({ email, code, purpose }) {
+        return sendViaApi(fetcher, 'https://api.resend.com/emails', { Authorization: 'Bearer ' + RESEND_API_KEY }, {
+          from: RESEND_FROM, to: [email], ...codeMessage(code, purpose),
         });
-        await response.body?.cancel();
-        if (!response.ok) throw new Error('Email provider rejected the verification message.');
       },
     };
   }
-  if (mode !== 'smtp') throw new Error('AUTH_EMAIL_MODE must be off, local, smtp or resend.');
+  if (mode !== 'smtp') throw new Error('AUTH_EMAIL_MODE must be off, local, smtp, resend or brevo.');
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASSWORD || !SMTP_FROM || !AUTH_CODE_SECRET || AUTH_CODE_SECRET.length < 32) {
     throw new Error('SMTP settings and AUTH_CODE_SECRET (at least 32 characters) are required.');
   }

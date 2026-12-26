@@ -56,7 +56,7 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | --- | --- |
 | Live score, legal overs, run rate, ball commentary, and reconnect replay | Implemented |
 | Dedicated account page, signup, login, persisted sessions, and admin-only simulator | Implemented |
-| Email OTP and password recovery | Email delivery through Resend or SMTP, with a local test mailbox. With verification enabled, protected actions require a verified email. |
+| Email OTP and password recovery | Email delivery through Brevo, Resend, or SMTP, with a local test mailbox. With verification enabled, protected actions require a verified email. |
 | International matches | Dynamic international fixtures, published results, innings totals and archived batting and bowling scorecards. |
 | National teams and world rankings | Published India and Australia squad lists, confirmed XIs, benches, coaches, 20 automatically refreshed ICC ranking tables and international records. |
 | Ask the Match | Answers match, fixture, record and ranking questions from stored data. Explains rules and retrieves cited public cricket articles for player, tournament, venue and history questions. |
@@ -74,7 +74,12 @@ Open `/login` to sign in, create an account or choose **Forgot password?**. The 
 
 For real email delivery, set `AUTH_EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM`. Set `AUTH_CODE_SECRET` to a persistent random secret of at least 32 characters. Generate one privately using `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Store credentials in the hosting environment. Codes expire after 10 minutes. Resends use a 60-second cooldown and an hourly limit. Five failed guesses lock a code.
 
-On free Render, use `AUTH_EMAIL_MODE=resend` with `RESEND_API_KEY`, `RESEND_FROM` from a verified sending domain, and `AUTH_CODE_SECRET`. This sends account verification and reset emails over HTTPS. [Render outbound port limits](https://render.com/docs/outbound-connections#blocked-ports) · [Verify a Resend domain](https://resend.com/docs/dashboard/domains/introduction).
+On free Render, configure one HTTPS email provider in the service's private environment.
+
+- **Brevo:** Verify a sender in Brevo and create an API key. Set `AUTH_EMAIL_MODE=brevo`, `BREVO_API_KEY`, `BREVO_FROM_EMAIL` to the verified address, and `AUTH_CODE_SECRET`. Brevo can substitute a compliant From address for a sender on a free email domain. [Create a Brevo sender](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email) · [Brevo sender requirements](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders).
+- **Resend:** Verify a sending domain and set `AUTH_EMAIL_MODE=resend`, `RESEND_API_KEY`, `RESEND_FROM`, and `AUTH_CODE_SECRET`. [Verify a Resend domain](https://resend.com/docs/dashboard/domains/introduction).
+
+After deploying the settings, use a test account to request a reset code, confirm inbox delivery, set a new password, and sign in again. [Render outbound port limits](https://render.com/docs/outbound-connections#blocked-ports).
 
 The default signup and login still work with email delivery off. Sending reset codes requires an email transport.
 

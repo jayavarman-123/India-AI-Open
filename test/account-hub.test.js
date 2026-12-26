@@ -58,11 +58,26 @@ async function start(t, options = {}) {
   return { ...app, origin, request, post };
 }
 
-test('password recovery protects account existence and consumes the code with the password change', async t => {
+test('password recovery sends via Brevo and consumes the code with the password change', async t => {
   const outbox = new EventEmitter();
   let time = Date.now();
   let count = 0;
-  const app = await start(t, { email: { now: () => time, send(message) { count++; outbox.emit('sent', message); } } });
+  const env = { AUTH_EMAIL_MODE: 'brevo', AUTH_CODE_SECRET: 'x'.repeat(32),
+    BREVO_API_KEY: 'fixture-key', BREVO_FROM_EMAIL: 'verify@example.test' };
+  const email = mailConfig(env, async (url, init) => {
+    assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+    assert.equal(init.method, 'POST');
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.headers['api-key'], 'fixture-key');
+    assert.equal(init.headers['Content-Type'], 'application/json');
+    const message = JSON.parse(init.body);
+    assert.deepEqual(message.sender, { email: env.BREVO_FROM_EMAIL, name: 'Krikbuzz Live' });
+    count++;
+    outbox.emit('sent', message);
+    return Response.json({ messageId: 'fixture-message' }, { status: 201 });
+  });
+  assert.throws(() => mailConfig({ ...env, BREVO_FROM_EMAIL: 'invalid' }), /BREVO_FROM_EMAIL/);
+  const app = await start(t, { email: { ...email, now: () => time } });
   const loginPage = await (await app.request('/login')).text();
   assert.match(loginPage, /Forgot password\?/);
   assert.doesNotMatch(loginPage, /Sign in with (?:Google|Facebook)/i);
@@ -75,10 +90,10 @@ test('password recovery protects account existence and consumes the code with th
     assert.equal(response.status, 202);
     assert.deepEqual(await response.json(), { status: 'accepted' });
     const [message] = await sent;
-    assert.equal(message.purpose, 'password-reset');
-    assert.equal(message.email, fan.email);
-    assert.match(message.code, /^\d{8}$/);
-    return message.code;
+    assert.equal(message.subject, 'Your Krikbuzz Live password reset code');
+    assert.deepEqual(message.to, [{ email: fan.email }]);
+    assert.match(message.textContent, /password reset code is \d{8}\./);
+    return message.textContent.match(/\b\d{8}\b/)[0];
   };
   const unknown = await app.post(forgot, { email: 'missing@example.test' });
   assert.equal(unknown.status, 202);
