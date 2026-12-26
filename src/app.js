@@ -9,6 +9,7 @@ import { createCommentary } from './commentary.js';
 import { createHub, replayPageSize, sequence } from './hub.js';
 import { createPushService } from './push.js';
 import { createEmailVerification } from './email-verification.js';
+import { createPasswordReset } from './password-reset.js';
 import { createSocial } from './social-auth.js';
 import { createCricketReference, demoSquads, matchSquads } from './cricket-reference.js';
 import { createInternationalFeed } from './international-feed.js';
@@ -43,6 +44,7 @@ export async function createMatchServer({
   const voice = createVoice(voiceConfig);
 
   const verification = createEmailVerification(store, emailConfig);
+  const passwordReset = createPasswordReset(store, auth, emailConfig);
   let push;
   let social;
   try {
@@ -72,6 +74,8 @@ export async function createMatchServer({
   let lastTick = Date.now();
   let stopping = false;
   const codeLimit = rateLimit(25, 60_000);
+  const resetSendLimit = rateLimit(10, 5 * 60_000);
+  const resetConfirmLimit = rateLimit(20, 5 * 60_000);
   const authLimit = rateLimit(20, 60_000);
   const chatLimit = rateLimit(5, 10_000);
   const roomChatLimit = rateLimit(24, 10_000);
@@ -271,7 +275,8 @@ export async function createMatchServer({
   });
 
   app.get('/api/auth/options', (_req, res) => res.json({
-    emailVerification: verification.enabled, localMailbox: verification.local, providers: social.providers,
+    emailVerification: verification.enabled, passwordReset: passwordReset.enabled,
+    localMailbox: verification.local, providers: social.providers,
     socialSignIn: { origin: social.origin, statuses: social.statuses },
   }));
   app.get('/api/auth/session', identify, (req, res) => res.json(sessionDetails(req.user)));
@@ -305,6 +310,30 @@ export async function createMatchServer({
     res.json(session);
   });
 
+  app.post('/api/auth/password/forgot', (req, res) => {
+    if (limit(req, res, resetSendLimit)) return;
+    const email = emailAddress(req.body?.email);
+    if (!email) return fail(res, 400, 'Enter a valid email address.');
+    if (!passwordReset.enabled) return fail(res, 503, 'Password reset emails are unavailable right now.');
+    res.status(202).json({ status: 'accepted' });
+    setImmediate(() => {
+      if (stopping) return;
+      void passwordReset.issue(email).catch(() => console.warn(JSON.stringify({ event: 'password_reset_issue_failed' })));
+    });
+  });
+  app.post('/api/auth/password/reset', async (req, res) => {
+    if (limit(req, res, resetConfirmLimit)) return;
+    if (!passwordReset.enabled) return fail(res, 503, 'Password reset emails are unavailable right now.');
+    const email = emailAddress(req.body?.email);
+    const { code, password } = req.body ?? {};
+    if (!email || typeof code !== 'string' || !/^\d{8}$/.test(code) || !validPassword(password)) {
+      return fail(res, 400, 'Enter your email, eight-digit code and a password of 10–128 characters.');
+    }
+    if (!await passwordReset.reset(email, code, password)) return fail(res, 400, 'That code is invalid or expired. Request a new code if needed.');
+    res.clearCookie(cookieName, cookieOptions(req));
+    res.status(204).end();
+  });
+
   app.post('/api/auth/signup', async (req, res) => {
     if (limit(req, res, authLimit)) return;
     const email = emailAddress(req.body?.email);
@@ -321,7 +350,7 @@ export async function createMatchServer({
     const password = req.body?.password;
     if (!email || !validPassword(password, 1)) return fail(res, 401, 'Email or password is incorrect.');
     const user = await auth.check(email, password);
-    if (!user) return fail(res, 401, 'Email or password is incorrect.');
+    if (!user || auth.byId(user.id)?.password_hash !== user.password_hash) return fail(res, 401, 'Email or password is incorrect.');
     res.json(sessionFor(user, req, res));
   });
   app.post('/api/auth/logout', identify, (req, res) => {
@@ -542,10 +571,11 @@ export async function createMatchServer({
 
   const maintenance = setInterval(() => {
     const now = Date.now();
-    for (const limiter of [authLimit, codeLimit, chatLimit, roomChatLimit, askLimit, voiceRate, predictLimit, pushLimit, simulateLimit]) limiter.clean(now);
+    for (const limiter of [authLimit, codeLimit, resetSendLimit, resetConfirmLimit, chatLimit, roomChatLimit, askLimit, voiceRate, predictLimit, pushLimit, simulateLimit]) limiter.clean(now);
     try {
       auth.clean(now);
       verification.clean(now);
+      passwordReset.clean(now);
       social.clean(now);
       push.expire(now);
     } catch (error) {

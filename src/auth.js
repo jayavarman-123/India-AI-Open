@@ -19,6 +19,12 @@ export function emailAddress(value) {
 export const validPassword = (value, min = 10) =>
   typeof value === 'string' && value.length >= min && value.length <= 128;
 
+export async function hashPassword(password) {
+  const salt = randomBytes(16);
+  const hash = await derive(password, salt, 64);
+  return salt.toString('hex') + ':' + hash.toString('hex');
+}
+
 export function publicUser(user) {
   return { id: user.id, name: user.name, email: user.email, role: user.role, emailVerified: Boolean(user.email_verified_at) };
 }
@@ -47,13 +53,12 @@ export function createAuth({ sql, transaction }) {
       });
     },
     async add(email, password, name, role = 'fan') {
-      const salt = randomBytes(16);
-      const hash = await derive(password, salt, 64);
+      const hash = await hashPassword(password);
       const id = randomUUID();
       const wrote = sql(`
         INSERT INTO users(id, email, name, password_hash, role) VALUES(?, ?, ?, ?, ?)
         ON CONFLICT(email) DO NOTHING
-      `).run(id, email, name, salt.toString('hex') + ':' + hash.toString('hex'), role);
+      `).run(id, email, name, hash, role);
       return wrote.changes ? { id, email, name, role } : null;
     },
     async check(email, password) {

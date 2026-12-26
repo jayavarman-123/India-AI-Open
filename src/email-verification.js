@@ -9,8 +9,13 @@ const maxAttempts = 5;
 const maxPerWindow = 5;
 const sendWindow = 60 * 60_000;
 
-const subject = 'Your Krikbuzz Live verification code';
-const codeText = code => 'Your Krikbuzz Live code is ' + code + '. It expires in 10 minutes. If you did not request it, you can ignore this email.';
+function codeMessage(code, purpose) {
+  const label = purpose === 'password-reset' ? 'password reset' : 'verification';
+  return {
+    subject: 'Your Krikbuzz Live ' + label + ' code',
+    text: 'Your Krikbuzz Live ' + label + ' code is ' + code + '. It expires in 10 minutes. If you did not request it, you can ignore this email.',
+  };
+}
 
 export function mailConfig(env, fetcher = fetch) {
   const mode = env.AUTH_EMAIL_MODE || 'off';
@@ -33,11 +38,11 @@ export function mailConfig(env, fetcher = fetch) {
     }
     return {
       secret: AUTH_CODE_SECRET,
-      async send({ email, code }) {
+      async send({ email, code, purpose }) {
         const response = await fetcher('https://api.resend.com/emails', {
           method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
           headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: RESEND_FROM, to: [email], subject, text: codeText(code) }),
+          body: JSON.stringify({ from: RESEND_FROM, to: [email], ...codeMessage(code, purpose) }),
         });
         await response.body?.cancel();
         if (!response.ok) throw new Error('Email provider rejected the verification message.');
@@ -57,9 +62,9 @@ export function mailConfig(env, fetcher = fetch) {
   });
   return {
     secret: AUTH_CODE_SECRET,
-    async send({ email, code }) {
+    async send({ email, code, purpose }) {
       await mailer.sendMail({
-        from: SMTP_FROM, to: { address: email, name: '' }, subject, text: codeText(code),
+        from: SMTP_FROM, to: { address: email, name: '' }, ...codeMessage(code, purpose),
       });
     },
   };

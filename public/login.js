@@ -40,27 +40,32 @@ async function request(path, { body, method = 'POST' } = {}) {
 function showMode(nextMode) {
   const signup = nextMode === 'signup';
   const verifying = nextMode === 'verify';
+  const forgot = nextMode === 'forgot';
+  const resetting = nextMode === 'reset';
   mode = nextMode;
   const fields = $('credentials').elements;
-  $('credentials').hidden = verifying;
+  $('credentials').hidden = verifying || forgot || resetting;
+  $('forgot-password').hidden = signup;
+  $('forgot-form').hidden = !forgot;
+  $('reset-form').hidden = !resetting;
+  $('back-to-signin').hidden = !forgot && !resetting;
   $('name-field').hidden = !signup;
   fields.name.required = signup;
   fields.password.minLength = signup ? 10 : 0;
   fields.password.autocomplete = signup ? 'new-password' : 'current-password';
   $('account-title').textContent = verifying
     ? (options.localMailbox ? 'Check the test mailbox.' : 'Check your inbox.')
-    : signup ? 'Join Krikbuzz Live.' : 'Welcome back.';
+    : forgot ? 'Forgot your password?' : resetting ? 'Set a new password.'
+      : signup ? 'Join Krikbuzz Live.' : 'Welcome back.';
   $('account-description').textContent = verifying
     ? 'Enter the six-digit code for ' + pending.user.email + '.'
-    : signup ? 'Create an account to start predicting and chatting.' : 'Sign in to make predictions and join fan chat.';
+    : forgot ? 'Enter the email address you use for Krikbuzz.' : resetting ? 'Enter the eight-digit reset code and choose a new password.'
+      : signup ? 'Create an account to start predicting and chatting.' : 'Sign in to make predictions and join fan chat.';
   $('local-mode-note').hidden = !options.localMailbox || verifying;
   $('credentials-submit').textContent = signup ? 'Create account' : 'Sign in';
-  $('email-divider').hidden = verifying;
-  $('social-options').hidden = verifying;
-  $('provider-note').hidden = verifying || options.providers?.length === 2;
   $('verify-form').hidden = !verifying;
   $('mailbox-note').hidden = !options.localMailbox;
-  $('account-switch').hidden = verifying;
+  $('account-switch').hidden = verifying || forgot || resetting;
   $('switch-label').textContent = signup ? 'Already have an account?' : 'New to Krikbuzz?';
   $('switch-mode').textContent = signup ? 'Sign in' : 'Create an account';
   notice();
@@ -129,6 +134,7 @@ $('credentials').addEventListener('submit', async event => {
   if (button.disabled) return;
   button.disabled = true;
   $('switch-mode').disabled = true;
+  $('forgot-password').disabled = true;
   notice('Connecting…');
   try {
     await complete(await request(mode, { body: Object.fromEntries(new FormData(event.currentTarget)) }));
@@ -137,8 +143,88 @@ $('credentials').addEventListener('submit', async event => {
   } finally {
     button.disabled = false;
     $('switch-mode').disabled = false;
+    $('forgot-password').disabled = false;
   }
 });
+
+function showForgot(email) {
+  const field = $('forgot-form').elements.email;
+  field.value = email;
+  showMode('forgot');
+  field.focus();
+  if (options.passwordReset === false) notice('Password reset emails are unavailable right now.', true);
+}
+
+$('forgot-password').addEventListener('click', () => showForgot($('credentials').elements.email.value));
+$('reset-resend').addEventListener('click', () => showForgot($('reset-form').elements.email.value));
+$('back-to-signin').addEventListener('click', () => {
+  const email = $('forgot-form').elements.email.value;
+  $('reset-form').reset();
+  $('credentials').elements.email.value = email;
+  showMode('login');
+  $('credentials').elements.email.focus();
+});
+
+$('forgot-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type=submit]');
+  if (submit.disabled) return;
+  const email = form.elements.email.value.trim();
+  submit.disabled = true;
+  $('back-to-signin').disabled = true;
+  notice('Requesting a reset code…');
+  try {
+    await request('password/forgot', { body: { email } });
+    const reset = $('reset-form');
+    reset.reset();
+    reset.elements.email.value = email;
+    showMode('reset');
+    notice(options.localMailbox
+      ? 'If the account exists, the code is in the local email preview.'
+      : 'If the account exists, a reset code will be sent to its email address.');
+    reset.elements.code.focus();
+  } catch (error) {
+    notice(error.message || 'Could not request a reset code. Try again.', true);
+  } finally {
+    submit.disabled = false;
+    $('back-to-signin').disabled = false;
+  }
+});
+
+$('reset-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type=submit]');
+  if (submit.disabled) return;
+  const { email, code, password, confirmation } = Object.fromEntries(new FormData(form));
+  if (password !== confirmation) {
+    notice('The new passwords don’t match.', true);
+    form.elements.confirmation.focus();
+    return;
+  }
+  submit.disabled = true;
+  $('back-to-signin').disabled = true;
+  $('reset-resend').disabled = true;
+  notice('Resetting your password…');
+  try {
+    await request('password/reset', { body: { email, code, password } });
+    form.reset();
+    const login = $('credentials').elements;
+    login.email.value = email;
+    login.password.value = '';
+    showMode('login');
+    notice('Password updated. Sign in with your new password.');
+    login.password.focus();
+  } catch (error) {
+    notice(error.message || 'Could not reset your password. Try again.', true);
+  } finally {
+    submit.disabled = false;
+    $('back-to-signin').disabled = false;
+    $('reset-resend').disabled = false;
+  }
+});
+
 $('verify-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -186,54 +272,21 @@ $('restart').addEventListener('click', async event => {
 
 async function initialize() {
   try { options = await request('options', { method: 'GET' }); } catch {}
-  const providerNames = { google: 'Google', facebook: 'Facebook' };
-  const pendingProviders = [];
-  for (const link of document.querySelectorAll('[data-provider]')) {
-    const provider = link.dataset.provider;
-    if (options.providers?.includes(provider)) {
-      const start = new URL('/api/auth/social/' + provider + '/start', options.socialSignIn?.origin ?? location.origin);
-      if (next !== '/') start.searchParams.set('next', next);
-      link.href = start.href;
-      link.removeAttribute('aria-disabled');
-      link.removeAttribute('aria-describedby');
-    } else {
-      pendingProviders.push(providerNames[provider]);
+  if (mode === 'forgot' && options.passwordReset === false) {
+    notice('Password reset emails are unavailable right now.', true);
+  }
+  if (mode !== 'login') return;
+  try {
+    const account = await currentAccount();
+    if (mode !== 'login') return;
+    if (account?.verificationRequired) {
+      pending = account;
+      showMode('verify');
+    } else if (account) {
+      return complete(account);
     }
-  }
-  $('provider-note').textContent = pendingProviders.length
-    ? 'Sign-in with ' + pendingProviders.join(' and ') + ' is unavailable on this preview. You can continue with email.'
-    : '';
-  const social = params.get('social');
-  if (social) history.replaceState(null, '', '/login');
-  if (social === 'complete') {
-    try { await complete(await request('social/complete', { body: {} })); }
-    catch (error) {
-      showMode('login');
-      notice(error.message || 'Social sign-in failed.', true);
-    }
-    return;
-  }
-  if (!social) {
-    try {
-      const account = await currentAccount();
-      if (account?.verificationRequired) {
-        pending = account;
-        showMode('verify');
-        return;
-      }
-      if (account) return complete(account);
-    } catch {}
-  }
-  showMode('login');
-  const messages = {
-    cancelled: 'Sign-in was cancelled. You can try again.',
-    email: 'The provider did not share an eligible email address.',
-    existing: 'This email already has a Krikbuzz account. Use its original sign-in method.',
-    expired: 'This sign-in attempt expired. Start again.',
-    failed: 'The provider could not finish sign-in. Try again.',
-    unavailable: 'That provider is unavailable on this instance.',
-  };
-  if (messages[social]) notice(messages[social], true);
+  } catch {}
+  if (mode === 'login' && options.localMailbox) $('local-mode-note').hidden = false;
 }
 
 void initialize();

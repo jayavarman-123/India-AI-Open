@@ -23,6 +23,11 @@ export function openStore(path) {
       expires INTEGER NOT NULL, sent_at INTEGER NOT NULL, attempts INTEGER NOT NULL,
       window_start INTEGER NOT NULL, sends INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS password_reset_challenges (
+      user_id TEXT PRIMARY KEY REFERENCES users(id), challenge_id TEXT NOT NULL, digest BLOB NOT NULL,
+      expires INTEGER NOT NULL, sent_at INTEGER NOT NULL, attempts INTEGER NOT NULL,
+      window_start INTEGER NOT NULL, sends INTEGER NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS social_identities (
       provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id),
       PRIMARY KEY(provider, subject)

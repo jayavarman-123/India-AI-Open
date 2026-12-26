@@ -35,6 +35,8 @@ The public feed can be read without an account. API clients send `Authorization:
 | GET | `/api/health` | | `{"status":"ok"}` |
 | POST | `/api/auth/signup` | `{email,password,name}` | `{token,user}` |
 | POST | `/api/auth/login` | `{email,password}` | `{token,user}` |
+| POST | `/api/auth/password/forgot` | `{email}` | HTTP 202 with the same response for known and unknown addresses |
+| POST | `/api/auth/password/reset` | `{email,code,password}` | HTTP 204 after the password is updated |
 | GET | `/api/matches` | | `{matches}` with the latest score, prediction window and innings summary |
 | GET | `/api/matches/:id/balls?since=<seq>` | Exclusive cursor | `{balls}`, in sequence order |
 | GET | `/api/matches/:id/overs` | | `{game,deliveries}` for the current demo game |
@@ -54,8 +56,7 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | --- | --- |
 | Live score, legal overs, run rate, ball commentary, and reconnect replay | Implemented |
 | Dedicated account page, signup, login, persisted sessions, and admin-only simulator | Implemented |
-| Email OTP | Local mailbox preview or SMTP delivery. With verification enabled, protected actions require a verified email. |
-| Google and Facebook sign-in | Enable with your own provider credentials. Facebook registrations also require email OTP. |
+| Email OTP and password recovery | Email delivery through Resend or SMTP, with a local test mailbox. With verification enabled, protected actions require a verified email. |
 | International matches | Dynamic international fixtures, published results, innings totals and archived batting and bowling scorecards. |
 | National teams and world rankings | Published India and Australia squad lists, confirmed XIs, benches, coaches, 20 automatically refreshed ICC ranking tables and international records. |
 | Ask the Match | Answers match, fixture, record and ranking questions from stored data. Explains rules and retrieves cited public cricket articles for player, tournament, venue and history questions. |
@@ -67,30 +68,15 @@ The prediction buckets are `0-5`, `6-10`, and `11+`. A correct prediction earns 
 | Wicket push notifications | Opt-in per device. The Render Blueprint provisions a persistent VAPID identity. Requires a compatible browser. |
 | Voice Ask | Records a short clip for configured transcription or uses browser speech recognition. The transcript stays editable before submission. |
 
-## Email and social sign-in
+## Email sign-in and password recovery
 
-Open `/login` to sign in or create an account. The score and Cricket hub remain available to guests. To test verification locally, set `AUTH_EMAIL_MODE=local` in `.env` and run the app on loopback. The six-digit code is written to `data/email-preview.jsonl`, a Git-ignored file. Use a test email address. Local mode sends no outbound email and is rejected in production.
+Open `/login` to sign in, create an account or choose **Forgot password?**. The score and Cricket Hub remain available to guests. Password recovery emails an eight-digit, one-time code that expires after 10 minutes. A successful reset ends existing sessions. To test locally, set `AUTH_EMAIL_MODE=local` in `.env` and run the app on loopback. Verification and reset codes are written to the Git-ignored `data/email-preview.jsonl`. Local mode sends no outbound email and is rejected in production.
 
 For real email delivery, set `AUTH_EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM`. Set `AUTH_CODE_SECRET` to a persistent random secret of at least 32 characters. Generate one privately using `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Store credentials in the hosting environment. Codes expire after 10 minutes. Resends use a 60-second cooldown and an hourly limit. Five failed guesses lock a code.
 
-On free Render, use `AUTH_EMAIL_MODE=resend` with `RESEND_API_KEY`, `RESEND_FROM` from a verified sending domain, and `AUTH_CODE_SECRET`. This sends verification emails over HTTPS. [Render outbound port limits](https://render.com/docs/outbound-connections#blocked-ports) · [Verify a Resend domain](https://resend.com/docs/dashboard/domains/introduction).
+On free Render, use `AUTH_EMAIL_MODE=resend` with `RESEND_API_KEY`, `RESEND_FROM` from a verified sending domain, and `AUTH_CODE_SECRET`. This sends account verification and reset emails over HTTPS. [Render outbound port limits](https://render.com/docs/outbound-connections#blocked-ports) · [Verify a Resend domain](https://resend.com/docs/dashboard/domains/introduction).
 
-Set `AUTH_ORIGIN` to the exact browser origin. For local Google testing, use `http://127.0.0.1:3000` and open the app at that address. On a public host, use its HTTPS origin. Register the exact callback URLs in the provider dashboards.
-
-The login page uses the official multicolor G from [Google's published sign-in branding assets](https://developers.google.com/identity/branding-guidelines).
-
-| Provider | Environment variables | Callback path |
-| --- | --- | --- |
-| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `/api/auth/social/google/callback` |
-| Facebook | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`, optional `FACEBOOK_GRAPH_VERSION` | `/api/auth/social/facebook/callback` |
-
-1. In Google Auth Platform, select your Krikbuzz Cloud project, configure the consent screen, and create an OAuth client of type **Web application**. Add `http://127.0.0.1:3000/api/auth/social/google/callback` under **Authorized redirect URIs** for a local test. For the public preview, register its exact HTTPS callback and use its URL as the sign-in origin. [Google Auth Platform clients](https://console.cloud.google.com/auth/clients) · [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).
-2. In Meta for Developers, create or select the Krikbuzz app, configure **Facebook Login**, and add the HTTPS callback under **Valid OAuth Redirect URIs**. Use an account with an app role while testing in development mode. Permission access for public users is managed in Meta. [Meta app dashboard](https://developers.facebook.com/apps/) · [Facebook Login settings](https://developers.facebook.com/documentation/facebook-login/guides/advanced/manual-flow).
-3. Save the client IDs and secrets in your server's private environment. Use the Git-ignored `.env` for local tests. Restart the corresponding app and open `/login` to see which providers are ready.
-
-Facebook sign-in requires an enabled email verification transport. Google addresses outside a Google-managed email domain also require a separate verification code. If an email already has a Krikbuzz account, use that account’s original sign-in method. If a temporary preview hostname changes, register the new callback and update `AUTH_ORIGIN` before testing the new address.
-
-Without a configured email transport, the original signup/login demo API still works.
+The default signup and login still work with email delivery off. Sending reset codes requires an email transport.
 
 ## International match centre
 

@@ -15,11 +15,6 @@ const publicOrigin = env.PUBLIC_ORIGIN || env.RENDER_EXTERNAL_URL;
 const provisionPush = env.PUSH_AUTOCONFIGURE === 'true';
 const config = {
   email,
-  social: {
-    origin: env.AUTH_ORIGIN || publicOrigin,
-    google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
-    facebook: { clientId: env.FACEBOOK_CLIENT_ID, clientSecret: env.FACEBOOK_CLIENT_SECRET, graphVersion: env.FACEBOOK_GRAPH_VERSION },
-  },
   relay,
   worldRankingsPath: env.CRICKET_RANKINGS_PATH,
   rankings: { enabled: env.CRICKET_RANKINGS_REFRESH !== 'false' },
